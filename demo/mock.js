@@ -454,9 +454,14 @@
       DB.feedstocks.push({ id: MAP[k], tenant_id: T, name: o[0], category: o[1], red_class: o[2], ts_pct: o[3], vs_pct: o[4], bmp: o[5],
         price_eur_t: 0, cn_ratio: o[6], notes: "Ενδεικτικές τιμές βιβλιογραφίας — να επιβεβαιωθούν με ανάλυση TS/VS/BMP", active: true, created_at: created });
     });
-    DB.units = [{ id: "un-real", tenant_id: T, name: "Μονάδα βιοαερίου", location: null,
-      capacity_kw: R.plant.capacity_kw_estimate || null, digester_m3: null,
-      notes: "Από το ημερήσιο report " + R.source + ". Ισχύς ΣΗΘ = εκτίμηση από τα δεδομένα· όγκος χωνευτή άγνωστος (χρειάζεται για OLR/HRT). "
+    // the report's feed is for the whole plant → one unit with the total active volume (no per-digester split is guessed)
+    const dg = R.plant.digesters_m3 || [], vol = dg.reduce((a, b) => a + b, 0) || null;
+    const fmt = v => Number(v).toLocaleString("el-GR");
+    DB.units = [{ id: "un-real", tenant_id: T, name: dg.length > 1 ? `Μονάδα βιοαερίου (${dg.length} χωνευτές)` : "Μονάδα βιοαερίου", location: null,
+      capacity_kw: R.plant.capacity_kw_estimate || null, digester_m3: vol,
+      notes: "Από το ημερήσιο report " + R.source + ". Ισχύς ΣΗΘ = εκτίμηση από τα δεδομένα. "
+        + (dg.length ? `Χωνευτές: ${dg.map((v, i) => `Χ${i + 1} ${fmt(v)} m³`).join(", ")} — σύνολο ${fmt(vol)} m³· η τροφοδοσία του report είναι για όλη τη μονάδα, οπότε OLR/HRT υπολογίζονται στον συνολικό όγκο. `
+                     : "Όγκος χωνευτή άγνωστος (χρειάζεται για OLR/HRT). ")
         + "Βιοαέριο m³ = υπολογισμός από την ηλεκτρική παραγωγή (η_el 40%, 9,97 kWh/m³ CH₄) — δεν υπάρχει μετρητής αερίου στο αρχείο.",
       commissioning_date: null, rated_thermal_input_mw: null, red_case: 1, digestate_storage: "open", red_product: "electricity",
       offgas_combustion: false, created_at: created }];

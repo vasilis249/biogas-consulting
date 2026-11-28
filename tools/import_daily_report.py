@@ -4,7 +4,10 @@ Convert a plant's monthly "daily operation" workbook (one sheet per month: raw
 materials fed per substrate, CHP operating hours / MWh, CH4 %, comments) into
 the JSON the demo build can load instead of its synthetic data.
 
-    python3 -I tools/import_daily_report.py REPORT.xlsx OUT.json [--name "Plant name"]
+    python3 -I tools/import_daily_report.py REPORT.xlsx OUT.json [--name "Plant name"] [--digesters 4850,4850,4800]
+
+--digesters: active volume (m³) of each digester. The report's feed is for the whole plant,
+so OLR / HRT are computed on the total volume; the split per digester is not guessed.
 
 * Columns are matched by header name (the layout changes over the years); the
   header row is the one containing "pig". Unknown columns are reported, not guessed.
@@ -205,6 +208,9 @@ def main():
         sys.exit(__doc__)
     src, out = sys.argv[1], sys.argv[2]
     name = sys.argv[sys.argv.index("--name") + 1] if "--name" in sys.argv else "Μονάδα"
+    digesters = [float(x) for x in sys.argv[sys.argv.index("--digesters") + 1].split(",")] if "--digesters" in sys.argv else []
+    if any(v <= 0 for v in digesters):
+        sys.exit("--digesters: θετικοί όγκοι σε m³, χωρισμένοι με κόμμα")
     days, unknown, warn = read(src)
     mwh = sorted(r["mwh"] for r in days if r.get("mwh"))
     h = [r for r in days if r.get("mwh") and r.get("h")]
@@ -212,7 +218,7 @@ def main():
     rate = sorted(r["mwh"] / r["h"] for r in h if r["h"] >= 12)
     cap_kw = round(rate[int(len(rate) * 0.99)] * 1000 / 50) * 50 if rate else None
     subs = collections.Counter(k for r in days for k in r["f"])
-    data = {"source": src.split("/")[-1], "plant": {"name": name, "capacity_kw_estimate": cap_kw},
+    data = {"source": src.split("/")[-1], "plant": {"name": name, "capacity_kw_estimate": cap_kw, "digesters_m3": digesters},
             "first": days[0]["d"], "last": days[-1]["d"], "substrates": dict(subs), "days": days}
     with open(out, "w", encoding="utf-8") as fh:
         json.dump(data, fh, ensure_ascii=False, separators=(",", ":"))
