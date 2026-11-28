@@ -4,7 +4,7 @@ Convert a plant's monthly "daily operation" workbook (one sheet per month: raw
 materials fed per substrate, CHP operating hours / MWh, CH4 %, comments) into
 the JSON the demo build can load instead of its synthetic data.
 
-    python3 -I tools/import_daily_report.py REPORT.xlsx OUT.json [--name "Plant name"] [--digesters 4850,4850,4800]
+    python3 -I tools/import_daily_report.py REPORT.xlsx OUT.json [--name "Plant name"] [--digesters 3000,3000,2000]
 
 --digesters: active volume (m³) of each digester. The report's feed is for the whole plant,
 so OLR / HRT are computed on the total volume; the split per digester is not guessed.
