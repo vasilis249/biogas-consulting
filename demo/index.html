@@ -649,6 +649,7 @@
 
   // ------------------------------------------------------------- database --
   const T = "11111111-1111-1111-1111-111111111111";
+  const REAL = /*__REAL_DATA__*/null;   // demo/build.js injects a plant's daily report when DEMO_DATA is set
   const ME = "demo-user", OP = "u-operator", CONS = "u-consultant";
   const DB = {
     tenants: [{ id: T, name: "Βιοαέριο Θεσσαλίας ΑΕ", slug: "biogas-thess", settings: { brand_color: "#2d6a49" }, created_at: iso(dayAt(400)) }],
@@ -1025,11 +1026,75 @@
     notes: "Προγραμματισμένη στάση 4,5 h", created_by: OP, created_at: iso(dayAt(12, 15)) }], dayAt(12, 15)));
 
   events.sort((a, b) => a.at - b.at).forEach(e => e.run());
+  if (REAL) loadReal(REAL);
   // the e-mail cron has already processed alarms older than ~10 minutes; one alarm was acknowledged by the shift operator
   DB.alerts.forEach(a => { if (!a.resolved_at && !a.acknowledged_at && (NOW - new Date(a.updated_at)) > 10 * 60000) a.emailed_at = iso(new Date(new Date(a.updated_at).getTime() + 4 * 60000)); });
   const co2 = DB.alerts.find(a => a.metric === "Διοξείδιο (CO₂)" && !a.resolved_at);
   if (co2) { co2.acknowledged_at = iso(dayAt(2, 16)); co2.acknowledged_by = OP; }
   currentUser = ME;
+
+  // ------------------------------------------------- real plant data mode --
+  // demo/build.js can inject a plant's actual daily report (tools/import_daily_report.py).
+  // Then every synthetic record is wiped and the plant's own feeding + production are loaded;
+  // the derived quantities (VS, OLR, expected CH₄, efficiency, KPIs, RED III …) are computed by
+  // the app's own formulas exactly as for typed-in data.
+  function loadReal(R) {
+    const KEEP = ["tenants", "profiles", "parameters", "feedstocks", "emergency_cards"];
+    Object.keys(DB).forEach(k => { if (!KEEP.includes(k)) DB[k] = []; });
+    DB.tenants[0].name = R.plant.name;
+    DB.feedstocks = DB.feedstocks.filter(f => !f.tenant_id);
+    // substrates of the report → registry (global entries where they exist, else the plant's own with
+    // indicative literature values that must be confirmed by analysis)
+    const MAP = { pig: "fs-pig", cow: "fs-cattle", cow_solid: "fs-cattle_s", chicken: "fs-poultry", corn_silage: "fs-maize",
+      whey: "fs-whey", katsigaros: "fs-omw", olive: "fs-pomace", orange: "fs-citrus", slaughter: "fs-rumen", biowaste: "fs-food", glycerin: "fs-glycerin" };
+    const OWN = {   // name, category, red_class, TS %, VS % TS, BMP m³ CH₄/t VS, C:N
+      dry_corn: ["Ξηρός καρπός αραβοσίτου", "energy_crop", "other", 87, 98, 380, 40],
+      milk: ["Υπολείμματα / λάσπη γάλακτος", "agro_industrial", "other", 10, 90, 500, 8],
+      winery: ["Υπολείμματα οινοποιείου", "agro_industrial", "other", 8, 75, 250, 20],
+      sheep: ["Στερεή κοπριά αιγοπροβάτων", "manure", "manure", 30, 75, 250, 18],
+      beer: ["Λάσπη ζυθοποιίας", "agro_industrial", "other", 12, 90, 400, 10],
+      bakery: ["Υπολείμματα αρτοποιίας / ζαχαροπλαστικής", "food_waste", "other", 65, 95, 420, 25],
+      dairy_fat: ["Λίπος / γιαούρτι / αναψυκτικά", "agro_industrial", "other", 20, 92, 600, 15],
+      tomato: ["Υπολείμματα τομάτας", "agro_industrial", "other", 8, 90, 300, 15],
+      potato: ["Πατάτα / άμυλο πατάτας", "agro_industrial", "other", 20, 92, 370, 25],
+      onion: ["Κρεμμύδια", "agro_industrial", "other", 10, 92, 350, 15],
+      soapstock: ["Σαπωνοπάστα (soapstock)", "other", "other", 50, 90, 650, 50],
+      sugar: ["Ζάχαρη", "other", "other", 90, 98, 350, 100],
+      sunflower: ["Ηλιόσπορος / ηλιάλευρο", "agro_industrial", "other", 90, 92, 250, 30],
+      triticale: ["Τριτικάλε (ενσίρωμα)", "energy_crop", "other", 35, 94, 330, 30],
+      wheat_bran: ["Πίτουρο σιταριού", "agro_industrial", "other", 88, 93, 280, 20],
+      other: ["Λοιπά (αδιευκρίνιστα στο αρχείο)", "other", "other", 15, 80, 300, 20],
+    };
+    const created = iso(new Date(R.first + "T09:00:00"));
+    Object.keys(R.substrates).filter(k => !MAP[k]).forEach(k => {
+      const o = OWN[k] || [k, "other", "other", 15, 80, 300, 20];
+      MAP[k] = "fs-r-" + k;
+      DB.feedstocks.push({ id: MAP[k], tenant_id: T, name: o[0], category: o[1], red_class: o[2], ts_pct: o[3], vs_pct: o[4], bmp: o[5],
+        price_eur_t: 0, cn_ratio: o[6], notes: "Ενδεικτικές τιμές βιβλιογραφίας — να επιβεβαιωθούν με ανάλυση TS/VS/BMP", active: true, created_at: created });
+    });
+    DB.units = [{ id: "un-real", tenant_id: T, name: "Μονάδα βιοαερίου", location: null,
+      capacity_kw: R.plant.capacity_kw_estimate || null, digester_m3: null,
+      notes: "Από το ημερήσιο report " + R.source + ". Ισχύς ΣΗΘ = εκτίμηση από τα δεδομένα· όγκος χωνευτή άγνωστος (χρειάζεται για OLR/HRT). "
+        + "Βιοαέριο m³ = υπολογισμός από την ηλεκτρική παραγωγή (η_el 40%, 9,97 kWh/m³ CH₄) — δεν υπάρχει μετρητής αερίου στο αρχείο.",
+      commissioning_date: null, rated_thermal_input_mw: null, red_case: 1, digestate_storage: "open", red_product: "electricity",
+      offgas_combustion: false, created_at: created }];
+    let n = 0;
+    R.days.forEach(r => {
+      const at = iso(new Date(r.d + "T08:00:00"));
+      Object.entries(r.f || {}).forEach(([k, t]) => DB.feeding.push({ id: "rf" + (++n), tenant_id: T, unit_id: "un-real", feed_date: r.d,
+        feedstock_id: MAP[k], mass_t: t, created_by: OP, created_at: at }));
+      if (r.mwh == null && r.h == null && r.ch4 == null && !r.note) return;
+      const kwh = r.mwh != null ? Math.round(r.mwh * 1000) : null, ch4 = r.ch4 != null ? r.ch4 : null;
+      const notes = [r.note, r.te ? `Ιχνοστοιχεία ${r.te} kg` : null].filter(Boolean).join(" · ") || null;
+      DB.production.push({ id: "rp" + (++n), tenant_id: T, unit_id: "un-real", log_date: r.d,
+        feedstock_t: r.f && Object.keys(r.f).length ? Math.round(Object.values(r.f).reduce((a, b) => a + b, 0) * 10) / 10 : (r.tot ?? null),
+        biogas_m3: kwh != null && ch4 ? Math.round(kwh / (ETA * CH4_KWH * ch4 / 100)) : null, ch4_pct: ch4,
+        kwh_el: kwh, kwh_th: null, chp_hours: r.h ?? null, flare_hours: null, planned_stop: false, digester_temp_c: null,
+        notes, created_by: OP, created_at: at });
+    });
+    const at = iso(new Date());
+    evalProduction(T, "un-real", at); evalFeeding(T, "un-real", at);
+  }
 
   // ------------------------------------------------------- query builder --
   const rel = {
@@ -3599,7 +3664,8 @@ async function renderOpsReport(){
   const units=OR.unit ? state.units.filter(u=>u.id===OR.unit) : state.units;
   const agg=rows=>{ const s=k=>rows.reduce((a,r)=>a+(Number(r[k])||0),0), gas=s("biogas_m3");
     const ch4w=rows.filter(r=>r.ch4_pct!=null&&r.biogas_m3!=null).reduce((a,r)=>a+Number(r.ch4_pct)*Number(r.biogas_m3),0);
-    return {n:rows.length, mwh:s("kwh_el")/1000, mwhTh:s("kwh_th")/1000, chp:s("chp_hours"), flare:s("flare_hours"), gas,
+    const has=k=>rows.some(r=>r[k]!=null);            // «—» when nothing was metered, never a false 0
+    return {n:rows.length, mwh:s("kwh_el")/1000, mwhTh:has("kwh_th")?s("kwh_th")/1000:null, chp:s("chp_hours"), flare:has("flare_hours")?s("flare_hours"):null, gas,
       ch4:gas>0?ch4w/gas:null, feed:s("feedstock_t"), planned:rows.filter(r=>r.planned_stop).length}; };
   const per=units.map(u=>({u, ...agg(P.filter(r=>r.unit_id===u.id))})), tot=agg(P);
   const avail=(h,nUnits)=>days>0&&nUnits>0 ? h/(days*24*nUnits)*100 : null;
@@ -3611,16 +3677,16 @@ async function renderOpsReport(){
   const tA=avail(tot.chp, units.length);
   body.innerHTML=`
     <div class="stats">
-      ${statTile("Ηλεκτρική ενέργεια", tot.mwh.toFixed(1)+" MWh")}${statTile("Θερμική ενέργεια", tot.mwhTh.toFixed(1)+" MWh")}
+      ${statTile("Ηλεκτρική ενέργεια", tot.mwh.toFixed(1)+" MWh")}${statTile("Θερμική ενέργεια", tot.mwhTh!=null?tot.mwhTh.toFixed(1)+" MWh":"—")}
       ${statTile("Ώρες ΣΗΘ", fmtNum(tot.chp)+" h")}${statTile("Διαθεσιμότητα ΣΗΘ", tA!=null?tA.toFixed(1)+"%":"—", tA!=null&&tA<85?"var(--warn)":"var(--ink)")}
-      ${statTile("Ώρες πυρσού", fmtNum(tot.flare)+" h", tot.flare>0?"var(--warn)":"var(--ink)")}${statTile("Βιοαέριο", fmtNum(Math.round(tot.gas))+" m³")}
+      ${statTile("Ώρες πυρσού", tot.flare!=null?fmtNum(tot.flare)+" h":"—", tot.flare>0?"var(--warn)":"var(--ink)")}${statTile("Βιοαέριο", fmtNum(Math.round(tot.gas))+" m³")}
       ${statTile("Μ.Ο. CH₄ (σταθμ.)", tot.ch4!=null?tot.ch4.toFixed(1)+"%":"—")}${statTile("Τροφοδοσία", fmtNum(Math.round(feedTot))+" t")}
     </div>
     <div class="panel" style="margin-bottom:16px"><h3>Ανά χωνευτή — ${esc(OR.month)} (${days} ημέρες${days<dim&&days>0?" έως σήμερα":""})</h3><div class="body" id="or-units">${table(
       ["Χωνευτής","Ημέρες με εγγραφή","MWh ηλ.","MWh θερμ.","Ώρες ΣΗΘ","Διαθεσιμότητα","Προγρ. στάσεις","Ώρες πυρσού","Βιοαέριο m³","CH₄ %","Τροφοδοσία t"],
       per.map(r=>{ const a=avail(r.chp,1); return [esc(r.u.name), `${r.n} / ${days}${r.n<days?` <span class="badge warnb">λείπουν ${days-r.n}</span>`:""}`,
-        r.mwh.toFixed(1), r.mwhTh.toFixed(1), fmtNum(r.chp), a!=null?`<span style="color:${a<85?"var(--warn)":"var(--ink)"}">${a.toFixed(1)}%</span>`:"—",
-        r.planned?`🔧 ${r.planned}`:"—", fmtNum(r.flare), fmtNum(Math.round(r.gas)), r.ch4!=null?r.ch4.toFixed(1):"—", fmtNum(Math.round(r.feed))]; }))}</div></div>
+        r.mwh.toFixed(1), r.mwhTh!=null?r.mwhTh.toFixed(1):"—", fmtNum(r.chp), a!=null?`<span style="color:${a<85?"var(--warn)":"var(--ink)"}">${a.toFixed(1)}%</span>`:"—",
+        r.planned?`🔧 ${r.planned}`:"—", r.flare!=null?fmtNum(r.flare):"—", fmtNum(Math.round(r.gas)), r.ch4!=null?r.ch4.toFixed(1):"—", fmtNum(Math.round(r.feed))]; }))}</div></div>
     <div class="two-col">
       <div class="panel"><h3>Τροφοδοσία ανά υπόστρωμα</h3><div class="body">${feedRows.length?table(["Υπόστρωμα","t","% μάζας"],
         feedRows.map(([id,t])=>[esc((state.feedstockById[id]||{}).name||"—"), fmtNum(Math.round(t*10)/10), (t/feedTot*100).toFixed(1)+"%"])):`<div class="empty">Καμία τροφοδοσία.</div>`}</div></div>
@@ -3643,7 +3709,7 @@ function exportOpsReport(){
   const R=state._ops; if(!R) return toast("Δεν υπάρχουν δεδομένα.");
   if(!window.XLSX) return toast("Το Excel library δεν φόρτωσε.");
   const wb=XLSX.utils.book_new(), add=(name,rows)=>XLSX.utils.book_append_sheet(wb,XLSX.utils.json_to_sheet(rows.length?rows:[{"—":"χωρίς δεδομένα"}]),name);
-  add("Σύνοψη", R.per.map(r=>({Χωνευτής:r.u.name, "Ημέρες με εγγραφή":r.n, "Ημέρες περιόδου":R.days, "MWh ηλ.":+r.mwh.toFixed(3), "MWh θερμ.":+r.mwhTh.toFixed(3),
+  add("Σύνοψη", R.per.map(r=>({Χωνευτής:r.u.name, "Ημέρες με εγγραφή":r.n, "Ημέρες περιόδου":R.days, "MWh ηλ.":+r.mwh.toFixed(3), "MWh θερμ.":r.mwhTh!=null?+r.mwhTh.toFixed(3):null,
     "Ώρες ΣΗΘ":r.chp, "Διαθεσιμότητα %":R.days?+(r.chp/(R.days*24)*100).toFixed(1):null, "Προγρ. στάσεις (ημέρες)":r.planned, "Ώρες πυρσού":r.flare,
     "Βιοαέριο m³":Math.round(r.gas), "CH4 % (σταθμ.)":r.ch4!=null?+r.ch4.toFixed(2):null, "Τροφοδοσία t":+r.feed.toFixed(1)})));
   const fb={}; R.FE.forEach(f=>{ fb[f.feedstock_id]=(fb[f.feedstock_id]||0)+(Number(f.mass_t)||0); });

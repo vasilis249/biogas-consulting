@@ -2763,7 +2763,8 @@ async function renderOpsReport(){
   const units=OR.unit ? state.units.filter(u=>u.id===OR.unit) : state.units;
   const agg=rows=>{ const s=k=>rows.reduce((a,r)=>a+(Number(r[k])||0),0), gas=s("biogas_m3");
     const ch4w=rows.filter(r=>r.ch4_pct!=null&&r.biogas_m3!=null).reduce((a,r)=>a+Number(r.ch4_pct)*Number(r.biogas_m3),0);
-    return {n:rows.length, mwh:s("kwh_el")/1000, mwhTh:s("kwh_th")/1000, chp:s("chp_hours"), flare:s("flare_hours"), gas,
+    const has=k=>rows.some(r=>r[k]!=null);            // «—» when nothing was metered, never a false 0
+    return {n:rows.length, mwh:s("kwh_el")/1000, mwhTh:has("kwh_th")?s("kwh_th")/1000:null, chp:s("chp_hours"), flare:has("flare_hours")?s("flare_hours"):null, gas,
       ch4:gas>0?ch4w/gas:null, feed:s("feedstock_t"), planned:rows.filter(r=>r.planned_stop).length}; };
   const per=units.map(u=>({u, ...agg(P.filter(r=>r.unit_id===u.id))})), tot=agg(P);
   const avail=(h,nUnits)=>days>0&&nUnits>0 ? h/(days*24*nUnits)*100 : null;
@@ -2775,16 +2776,16 @@ async function renderOpsReport(){
   const tA=avail(tot.chp, units.length);
   body.innerHTML=`
     <div class="stats">
-      ${statTile("Ηλεκτρική ενέργεια", tot.mwh.toFixed(1)+" MWh")}${statTile("Θερμική ενέργεια", tot.mwhTh.toFixed(1)+" MWh")}
+      ${statTile("Ηλεκτρική ενέργεια", tot.mwh.toFixed(1)+" MWh")}${statTile("Θερμική ενέργεια", tot.mwhTh!=null?tot.mwhTh.toFixed(1)+" MWh":"—")}
       ${statTile("Ώρες ΣΗΘ", fmtNum(tot.chp)+" h")}${statTile("Διαθεσιμότητα ΣΗΘ", tA!=null?tA.toFixed(1)+"%":"—", tA!=null&&tA<85?"var(--warn)":"var(--ink)")}
-      ${statTile("Ώρες πυρσού", fmtNum(tot.flare)+" h", tot.flare>0?"var(--warn)":"var(--ink)")}${statTile("Βιοαέριο", fmtNum(Math.round(tot.gas))+" m³")}
+      ${statTile("Ώρες πυρσού", tot.flare!=null?fmtNum(tot.flare)+" h":"—", tot.flare>0?"var(--warn)":"var(--ink)")}${statTile("Βιοαέριο", fmtNum(Math.round(tot.gas))+" m³")}
       ${statTile("Μ.Ο. CH₄ (σταθμ.)", tot.ch4!=null?tot.ch4.toFixed(1)+"%":"—")}${statTile("Τροφοδοσία", fmtNum(Math.round(feedTot))+" t")}
     </div>
     <div class="panel" style="margin-bottom:16px"><h3>Ανά χωνευτή — ${esc(OR.month)} (${days} ημέρες${days<dim&&days>0?" έως σήμερα":""})</h3><div class="body" id="or-units">${table(
       ["Χωνευτής","Ημέρες με εγγραφή","MWh ηλ.","MWh θερμ.","Ώρες ΣΗΘ","Διαθεσιμότητα","Προγρ. στάσεις","Ώρες πυρσού","Βιοαέριο m³","CH₄ %","Τροφοδοσία t"],
       per.map(r=>{ const a=avail(r.chp,1); return [esc(r.u.name), `${r.n} / ${days}${r.n<days?` <span class="badge warnb">λείπουν ${days-r.n}</span>`:""}`,
-        r.mwh.toFixed(1), r.mwhTh.toFixed(1), fmtNum(r.chp), a!=null?`<span style="color:${a<85?"var(--warn)":"var(--ink)"}">${a.toFixed(1)}%</span>`:"—",
-        r.planned?`🔧 ${r.planned}`:"—", fmtNum(r.flare), fmtNum(Math.round(r.gas)), r.ch4!=null?r.ch4.toFixed(1):"—", fmtNum(Math.round(r.feed))]; }))}</div></div>
+        r.mwh.toFixed(1), r.mwhTh!=null?r.mwhTh.toFixed(1):"—", fmtNum(r.chp), a!=null?`<span style="color:${a<85?"var(--warn)":"var(--ink)"}">${a.toFixed(1)}%</span>`:"—",
+        r.planned?`🔧 ${r.planned}`:"—", r.flare!=null?fmtNum(r.flare):"—", fmtNum(Math.round(r.gas)), r.ch4!=null?r.ch4.toFixed(1):"—", fmtNum(Math.round(r.feed))]; }))}</div></div>
     <div class="two-col">
       <div class="panel"><h3>Τροφοδοσία ανά υπόστρωμα</h3><div class="body">${feedRows.length?table(["Υπόστρωμα","t","% μάζας"],
         feedRows.map(([id,t])=>[esc((state.feedstockById[id]||{}).name||"—"), fmtNum(Math.round(t*10)/10), (t/feedTot*100).toFixed(1)+"%"])):`<div class="empty">Καμία τροφοδοσία.</div>`}</div></div>
@@ -2807,7 +2808,7 @@ function exportOpsReport(){
   const R=state._ops; if(!R) return toast("Δεν υπάρχουν δεδομένα.");
   if(!window.XLSX) return toast("Το Excel library δεν φόρτωσε.");
   const wb=XLSX.utils.book_new(), add=(name,rows)=>XLSX.utils.book_append_sheet(wb,XLSX.utils.json_to_sheet(rows.length?rows:[{"—":"χωρίς δεδομένα"}]),name);
-  add("Σύνοψη", R.per.map(r=>({Χωνευτής:r.u.name, "Ημέρες με εγγραφή":r.n, "Ημέρες περιόδου":R.days, "MWh ηλ.":+r.mwh.toFixed(3), "MWh θερμ.":+r.mwhTh.toFixed(3),
+  add("Σύνοψη", R.per.map(r=>({Χωνευτής:r.u.name, "Ημέρες με εγγραφή":r.n, "Ημέρες περιόδου":R.days, "MWh ηλ.":+r.mwh.toFixed(3), "MWh θερμ.":r.mwhTh!=null?+r.mwhTh.toFixed(3):null,
     "Ώρες ΣΗΘ":r.chp, "Διαθεσιμότητα %":R.days?+(r.chp/(R.days*24)*100).toFixed(1):null, "Προγρ. στάσεις (ημέρες)":r.planned, "Ώρες πυρσού":r.flare,
     "Βιοαέριο m³":Math.round(r.gas), "CH4 % (σταθμ.)":r.ch4!=null?+r.ch4.toFixed(2):null, "Τροφοδοσία t":+r.feed.toFixed(1)})));
   const fb={}; R.FE.forEach(f=>{ fb[f.feedstock_id]=(fb[f.feedstock_id]||0)+(Number(f.mass_t)||0); });

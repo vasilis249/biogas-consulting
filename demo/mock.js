@@ -31,6 +31,7 @@
 
   // ------------------------------------------------------------- database --
   const T = "11111111-1111-1111-1111-111111111111";
+  const REAL = /*__REAL_DATA__*/null;   // demo/build.js injects a plant's daily report when DEMO_DATA is set
   const ME = "demo-user", OP = "u-operator", CONS = "u-consultant";
   const DB = {
     tenants: [{ id: T, name: "Βιοαέριο Θεσσαλίας ΑΕ", slug: "biogas-thess", settings: { brand_color: "#2d6a49" }, created_at: iso(dayAt(400)) }],
@@ -407,11 +408,75 @@
     notes: "Προγραμματισμένη στάση 4,5 h", created_by: OP, created_at: iso(dayAt(12, 15)) }], dayAt(12, 15)));
 
   events.sort((a, b) => a.at - b.at).forEach(e => e.run());
+  if (REAL) loadReal(REAL);
   // the e-mail cron has already processed alarms older than ~10 minutes; one alarm was acknowledged by the shift operator
   DB.alerts.forEach(a => { if (!a.resolved_at && !a.acknowledged_at && (NOW - new Date(a.updated_at)) > 10 * 60000) a.emailed_at = iso(new Date(new Date(a.updated_at).getTime() + 4 * 60000)); });
   const co2 = DB.alerts.find(a => a.metric === "Διοξείδιο (CO₂)" && !a.resolved_at);
   if (co2) { co2.acknowledged_at = iso(dayAt(2, 16)); co2.acknowledged_by = OP; }
   currentUser = ME;
+
+  // ------------------------------------------------- real plant data mode --
+  // demo/build.js can inject a plant's actual daily report (tools/import_daily_report.py).
+  // Then every synthetic record is wiped and the plant's own feeding + production are loaded;
+  // the derived quantities (VS, OLR, expected CH₄, efficiency, KPIs, RED III …) are computed by
+  // the app's own formulas exactly as for typed-in data.
+  function loadReal(R) {
+    const KEEP = ["tenants", "profiles", "parameters", "feedstocks", "emergency_cards"];
+    Object.keys(DB).forEach(k => { if (!KEEP.includes(k)) DB[k] = []; });
+    DB.tenants[0].name = R.plant.name;
+    DB.feedstocks = DB.feedstocks.filter(f => !f.tenant_id);
+    // substrates of the report → registry (global entries where they exist, else the plant's own with
+    // indicative literature values that must be confirmed by analysis)
+    const MAP = { pig: "fs-pig", cow: "fs-cattle", cow_solid: "fs-cattle_s", chicken: "fs-poultry", corn_silage: "fs-maize",
+      whey: "fs-whey", katsigaros: "fs-omw", olive: "fs-pomace", orange: "fs-citrus", slaughter: "fs-rumen", biowaste: "fs-food", glycerin: "fs-glycerin" };
+    const OWN = {   // name, category, red_class, TS %, VS % TS, BMP m³ CH₄/t VS, C:N
+      dry_corn: ["Ξηρός καρπός αραβοσίτου", "energy_crop", "other", 87, 98, 380, 40],
+      milk: ["Υπολείμματα / λάσπη γάλακτος", "agro_industrial", "other", 10, 90, 500, 8],
+      winery: ["Υπολείμματα οινοποιείου", "agro_industrial", "other", 8, 75, 250, 20],
+      sheep: ["Στερεή κοπριά αιγοπροβάτων", "manure", "manure", 30, 75, 250, 18],
+      beer: ["Λάσπη ζυθοποιίας", "agro_industrial", "other", 12, 90, 400, 10],
+      bakery: ["Υπολείμματα αρτοποιίας / ζαχαροπλαστικής", "food_waste", "other", 65, 95, 420, 25],
+      dairy_fat: ["Λίπος / γιαούρτι / αναψυκτικά", "agro_industrial", "other", 20, 92, 600, 15],
+      tomato: ["Υπολείμματα τομάτας", "agro_industrial", "other", 8, 90, 300, 15],
+      potato: ["Πατάτα / άμυλο πατάτας", "agro_industrial", "other", 20, 92, 370, 25],
+      onion: ["Κρεμμύδια", "agro_industrial", "other", 10, 92, 350, 15],
+      soapstock: ["Σαπωνοπάστα (soapstock)", "other", "other", 50, 90, 650, 50],
+      sugar: ["Ζάχαρη", "other", "other", 90, 98, 350, 100],
+      sunflower: ["Ηλιόσπορος / ηλιάλευρο", "agro_industrial", "other", 90, 92, 250, 30],
+      triticale: ["Τριτικάλε (ενσίρωμα)", "energy_crop", "other", 35, 94, 330, 30],
+      wheat_bran: ["Πίτουρο σιταριού", "agro_industrial", "other", 88, 93, 280, 20],
+      other: ["Λοιπά (αδιευκρίνιστα στο αρχείο)", "other", "other", 15, 80, 300, 20],
+    };
+    const created = iso(new Date(R.first + "T09:00:00"));
+    Object.keys(R.substrates).filter(k => !MAP[k]).forEach(k => {
+      const o = OWN[k] || [k, "other", "other", 15, 80, 300, 20];
+      MAP[k] = "fs-r-" + k;
+      DB.feedstocks.push({ id: MAP[k], tenant_id: T, name: o[0], category: o[1], red_class: o[2], ts_pct: o[3], vs_pct: o[4], bmp: o[5],
+        price_eur_t: 0, cn_ratio: o[6], notes: "Ενδεικτικές τιμές βιβλιογραφίας — να επιβεβαιωθούν με ανάλυση TS/VS/BMP", active: true, created_at: created });
+    });
+    DB.units = [{ id: "un-real", tenant_id: T, name: "Μονάδα βιοαερίου", location: null,
+      capacity_kw: R.plant.capacity_kw_estimate || null, digester_m3: null,
+      notes: "Από το ημερήσιο report " + R.source + ". Ισχύς ΣΗΘ = εκτίμηση από τα δεδομένα· όγκος χωνευτή άγνωστος (χρειάζεται για OLR/HRT). "
+        + "Βιοαέριο m³ = υπολογισμός από την ηλεκτρική παραγωγή (η_el 40%, 9,97 kWh/m³ CH₄) — δεν υπάρχει μετρητής αερίου στο αρχείο.",
+      commissioning_date: null, rated_thermal_input_mw: null, red_case: 1, digestate_storage: "open", red_product: "electricity",
+      offgas_combustion: false, created_at: created }];
+    let n = 0;
+    R.days.forEach(r => {
+      const at = iso(new Date(r.d + "T08:00:00"));
+      Object.entries(r.f || {}).forEach(([k, t]) => DB.feeding.push({ id: "rf" + (++n), tenant_id: T, unit_id: "un-real", feed_date: r.d,
+        feedstock_id: MAP[k], mass_t: t, created_by: OP, created_at: at }));
+      if (r.mwh == null && r.h == null && r.ch4 == null && !r.note) return;
+      const kwh = r.mwh != null ? Math.round(r.mwh * 1000) : null, ch4 = r.ch4 != null ? r.ch4 : null;
+      const notes = [r.note, r.te ? `Ιχνοστοιχεία ${r.te} kg` : null].filter(Boolean).join(" · ") || null;
+      DB.production.push({ id: "rp" + (++n), tenant_id: T, unit_id: "un-real", log_date: r.d,
+        feedstock_t: r.f && Object.keys(r.f).length ? Math.round(Object.values(r.f).reduce((a, b) => a + b, 0) * 10) / 10 : (r.tot ?? null),
+        biogas_m3: kwh != null && ch4 ? Math.round(kwh / (ETA * CH4_KWH * ch4 / 100)) : null, ch4_pct: ch4,
+        kwh_el: kwh, kwh_th: null, chp_hours: r.h ?? null, flare_hours: null, planned_stop: false, digester_temp_c: null,
+        notes, created_by: OP, created_at: at });
+    });
+    const at = iso(new Date());
+    evalProduction(T, "un-real", at); evalFeeding(T, "un-real", at);
+  }
 
   // ------------------------------------------------------- query builder --
   const rel = {

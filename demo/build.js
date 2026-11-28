@@ -32,9 +32,21 @@ const cards = [...cardsSql.matchAll(/\(null, '([a-z_]+)', '((?:[^']|'')*)',\s*E'
 if (cards.length !== 8) throw new Error(`demo build: expected 8 emergency cards in db/seed.sql, found ${cards.length}`);
 const mockWithCards = mock.replace("/*__EMERGENCY_CARDS__*/[]", JSON.stringify(cards));
 if (mockWithCards === mock) throw new Error("demo build: emergency-card placeholder not found in mock.js");
+// Optional: a plant's real daily report (JSON from tools/import_daily_report.py) replaces the synthetic
+// data. Such a build contains private operating data: it is written to DEMO_OUT (default
+// demo/private/index.html, git-ignored), never to the committed demo/index.html.
+let mockFinal = mockWithCards, outFile = path.join(__dirname, "index.html");
+if (process.env.DEMO_DATA) {
+  const real = fs.readFileSync(process.env.DEMO_DATA, "utf8");
+  JSON.parse(real);                                                     // fail early on a broken file
+  mockFinal = mockWithCards.replace("/*__REAL_DATA__*/null", () => real);
+  if (mockFinal === mockWithCards) throw new Error("demo build: real-data placeholder not found in mock.js");
+  outFile = process.env.DEMO_OUT || path.join(__dirname, "private", "index.html");
+  fs.mkdirSync(path.dirname(outFile), { recursive: true });
+}
 const idx = html.lastIndexOf("<script>");          // the app script is the last one
 if (idx < 0) throw new Error("demo build: app <script> not found");
-html = html.slice(0, idx) + "<script>\n" + mockWithCards + "\n</script>\n" + html.slice(idx);
+html = html.slice(0, idx) + "<script>\n" + mockFinal + "\n</script>\n" + html.slice(idx);
 
-fs.writeFileSync(path.join(__dirname, "index.html"), html);
-console.log(`demo/index.html built (${(html.length / 1024).toFixed(0)} KB)`);
+fs.writeFileSync(outFile, html);
+console.log(`${path.relative(root, outFile)} built (${(html.length / 1024).toFixed(0)} KB)${process.env.DEMO_DATA ? " — REAL DATA, do not publish" : ""}`);

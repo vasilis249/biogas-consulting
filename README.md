@@ -75,3 +75,18 @@ deno test --allow-env supabase/functions/send-alerts/handler.test.ts
 ```bash
 node demo/build.js && node tests/e2e/demo_smoke.mjs  # UI end-to-end (needs: npm i -D playwright)
 ```
+```bash
+node --test tests/demo_real_data.test.mjs            # demo built from a plant's daily report (fake fixture)
+```
+
+### Demo με πραγματικά δεδομένα μονάδας
+Το ημερήσιο report μιας μονάδας (Excel, ένα φύλλο ανά μήνα) μετατρέπεται σε JSON και φορτώνεται
+στο demo αντί για τα συνθετικά δεδομένα. Τα παράγωγα μεγέθη (VS, OLR, αναμενόμενο CH₄, απόδοση,
+KPIs, RED III) υπολογίζονται από τους τύπους της εφαρμογής. **Το αποτέλεσμα περιέχει ιδιωτικά
+δεδομένα:** γράφεται στο `demo/private/` (git-ignored) ή όπου ορίσει το `DEMO_OUT`.
+```bash
+python3 -I tools/import_daily_report.py REPORT.xlsx /κάπου/εκτός/repo/plant.json --name "Επωνυμία"
+```
+```bash
+DEMO_DATA=/κάπου/εκτός/repo/plant.json node demo/build.js
+```

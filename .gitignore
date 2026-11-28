@@ -12,3 +12,7 @@ config.local.js
 
 # local dev only (tests)
 node_modules/
+
+# Real plant data — never commit (demo builds with DEMO_DATA, imported reports)
+demo/private/
+*.xlsx
