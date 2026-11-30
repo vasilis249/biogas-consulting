@@ -3,19 +3,61 @@
 //   node demo/build.js && node tools/record_demo_video.mjs OUT.mp4
 // The browser is captured frame by frame (CDP screencast) and streamed into ffmpeg at a constant
 // 30 fps, so text stays sharp. Captions, a visible cursor and a spotlight are drawn in the page.
-// Needs: Playwright + Chromium, ffmpeg with libx264.
+// Every caption and title card is narrated by a Greek male voice (Microsoft neural voice
+// el-GR-NestorasNeural via `pip install edge-tts`, which calls speech.platform.bing.com); each caption
+// stays on screen until its narration ends. Pass --no-voice for a silent video with captions only.
+// Needs: Playwright + Chromium, ffmpeg with libx264, edge-tts (for the voice).
 import { chromium } from "playwright";
 import { spawn, execFileSync } from "node:child_process";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import { mkdtempSync, writeFileSync, rmSync } from "node:fs";
+import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, existsSync, rmSync } from "node:fs";
+import { createHash } from "node:crypto";
 import { tmpdir } from "node:os";
 import path from "node:path";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const URL = pathToFileURL(path.join(root, "demo/index.html")).href;
-const OUT = path.resolve(process.argv[2] || "biogas_demo.mp4");
+const args = process.argv.slice(2);
+const VOICE = args.includes("--no-voice") ? null : (process.env.DEMO_VOICE || "el-GR-NestorasNeural");
+const OUT = path.resolve(args.find(a => !a.startsWith("--")) || "biogas_demo.mp4");
 const work = mkdtempSync(path.join(tmpdir(), "biogas-video-"));
 const sleep = ms => new Promise(r => setTimeout(r, ms));
+
+// ------------------------------------------------------------------------------ narration --
+// Captions are written to be read; speak() rewrites abbreviations and symbols so they are heard right.
+const SPOKEN = [
+  [/^\d+\s*·\s*/, ""], [/\s*[·—]\s*/g, ", "], [/π\.χ\./g, "για παράδειγμα"], [/ & /g, " και "],
+  [/Συντήρηση ΣΗΘ/g, "Συντήρηση μηχανής συμπαραγωγής"], [/(?<=^|\s)η ΣΗΘ/g, "η μηχανή συμπαραγωγής"], [/της ΣΗΘ/g, "της μηχανής συμπαραγωγής"], [/ΣΗΘ/g, "συμπαραγωγής"],
+  [/\s*\((OLR|HRT)\)/g, ""], [/OLR, HRT/g, "οργανικό φορτίο, χρόνο παραμονής"],
+  [/FOS\/TAC/g, "φος-τακ"], [/VFA/g, "πτητικά λιπαρά οξέα"], [/\bpH\b/g, "πεχά"],
+  [/CH₄/g, "μεθάνιο"], [/Τα KPIs/g, "Οι δείκτες"], [/ \/ /g, " ή "], [/σε 3D/g, "σε τρισδιάστατη απεικόνιση"],
+  [/\+0,05/g, "κατά 0,05"], [/RED III/g, "ρεντ τρία"], [/29\(10\)/g, "29, παράγραφος 10"],
+  [/\s*\(Van Kleeck\)/g, " κατά Βαν Κλικ"], [/PDF/g, "πι-ντι-εφ"], [/Excel/g, "Έξελ"], [/email/g, "ιμέιλ"],
+  [/BioGas Portal/g, "Μπάιογκας Πόρταλ"], [/\s*\(([^)]*)\)/g, ", $1,"], [/,\s*([.:,])/g, "$1"],
+];
+const speak = t => SPOKEN.reduce((s, [re, to]) => s.replace(re, to), t).replace(/\s+/g, " ").trim();
+const cardSpeech = (title, sub, note) => [title, sub, note && !note.includes("·") ? note : ""].filter(Boolean).map(s => s.replace(/[.\s]+$/, "") + ".").join(" ");
+const ttsDir = path.join(tmpdir(), "biogas-tts-cache");
+const clips = new Map();                                     // spoken text -> { file, ms }
+function tts(text) {
+  if (!VOICE || !text) return null;
+  if (clips.has(text)) return clips.get(text);
+  mkdirSync(ttsDir, { recursive: true });
+  const file = path.join(ttsDir, createHash("sha1").update(VOICE + "|" + text).digest("hex") + ".mp3");
+  if (!existsSync(file)) {
+    const proxy = process.env.HTTPS_PROXY || process.env.https_proxy;
+    execFileSync("edge-tts", ["--voice", VOICE, "--text", text, "--write-media", file, ...(proxy ? ["--proxy", proxy] : [])], { stdio: "ignore" });
+  }
+  const ms = Math.round(1000 * Number(execFileSync("ffprobe", ["-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", file]).toString()));
+  const clip = { file, ms }; clips.set(text, clip); return clip;
+}
+function prepareNarration() {                                // synthesize every line up front, so recording time is not spent waiting
+  if (!VOICE) return;
+  const src = readFileSync(fileURLToPath(import.meta.url), "utf8");
+  for (const m of src.matchAll(/S\.(?:cap|chapter)\("([^"]+)"/g)) tts(speak(m[1]));
+  for (const m of src.matchAll(/S\.card\("([^"]*)",\s*"([^"]*)",\s*"([^"]*)"/g)) tts(speak(cardSpeech(m[1], m[2], m[3])));
+  console.log(`narration: ${clips.size} lines, ${(([...clips.values()].reduce((a, c) => a + c.ms, 0)) / 1000).toFixed(0)} s of speech`);
+}
 
 // ------------------------------------------------------------------ overlay (runs in the page) --
 const OVERLAY = () => {
@@ -77,18 +119,33 @@ async function record(name, { width, height, dsf, mobile }, script) {
     const due = Math.floor((Date.now() - t0) * 30 / 1000);
     while (written < due) { ff.stdin.write(latest); written++; }
   }, 15);
-  const S = helpers(page, mobile);
+  const voice = [];                                          // { at: ms from the first frame, file }
+  const S = helpers(page, mobile, (clip, delay = 0) => { if (clip) voice.push({ at: Date.now() - t0 + delay, file: clip.file }); });
   try { await script(S, page); }
   finally {
     clearInterval(tick); await cdp.send("Page.stopScreencast").catch(() => {});
     ff.stdin.end(); await new Promise(r => ff.on("close", r)); await browser.close();
   }
-  console.log(`${name}: ${(written / 30).toFixed(1)} s`);
-  return file;
+  console.log(`${name}: ${(written / 30).toFixed(1)} s, ${voice.length} narrated lines`);
+  return withAudio(file, voice, written / 30);
 }
 
-function helpers(page, mobile) {
-  let mx = 200, my = 200, chapter = "";
+// Lays the narration clips on the video at the moments they were cued. Every part gets an audio
+// track (silence if nothing is said) so the parts can be joined without re-encoding.
+function withAudio(video, voice, seconds) {
+  const out = video.replace(/\.mp4$/, "_av.mp4");
+  const inputs = voice.flatMap(v => ["-i", v.file]);
+  const chains = voice.map((v, i) => `[${i + 1}:a]aresample=48000,aformat=channel_layouts=mono,adelay=${Math.max(0, v.at)}:all=1[a${i}]`);
+  const mix = voice.length
+    ? `${chains.join(";")};${voice.map((_, i) => `[a${i}]`).join("")}amix=inputs=${voice.length}:normalize=0:duration=longest,apad,atrim=0:${seconds.toFixed(3)},aformat=sample_rates=48000:channel_layouts=stereo[aout]`
+    : `anullsrc=r=48000:cl=stereo,atrim=0:${seconds.toFixed(3)}[aout]`;
+  execFileSync("ffmpeg", ["-y", "-loglevel", "error", "-i", video, ...inputs, "-filter_complex", mix,
+    "-map", "0:v", "-map", "[aout]", "-c:v", "copy", "-c:a", "aac", "-b:a", "160k", out]);
+  return out;
+}
+
+function helpers(page, mobile, cue) {
+  let mx = 200, my = 200, chapter = "", spokenChapter = "";
   const center = async sel => {
     const h = await page.waitForSelector(sel, { state: "attached", timeout: 15000 });
     await h.evaluate(e => e.scrollIntoView({ behavior: "smooth", block: "center", inline: "nearest" }));
@@ -102,7 +159,11 @@ function helpers(page, mobile) {
     async cap(text, ms = 3200) {
       await page.evaluate(([c, t]) => { const el = document.getElementById("rec-cap");
         el.querySelector(".ch").textContent = c; el.querySelector(".tx").textContent = t; el.classList.add("on"); }, [chapter, text]);
-      await sleep(ms);
+      let speech = 0;                                        // the first caption of a chapter is preceded by its name
+      if (chapter && chapter !== spokenChapter) { const c = tts(speak(chapter)); spokenChapter = chapter;
+        if (c) { cue(c, 250); speech = 250 + c.ms + 350; } }
+      const v = tts(speak(text)); if (v) { cue(v, speech + 250); speech += 250 + v.ms + 700; }
+      await sleep(Math.max(ms, speech));
     },
     async hide() { await page.evaluate(() => document.getElementById("rec-cap").classList.remove("on")); await sleep(300); },
     async card(title, sub, note, ms = 4200) {
@@ -110,7 +171,8 @@ function helpers(page, mobile) {
         c.innerHTML = `<div class="lg"><svg viewBox="0 0 24 24" width="36" height="36" fill="none" stroke="#1f4d35" stroke-width="2" stroke-linecap="round"><path d="M6 20V11a6 6 0 0 1 12 0v9M4 20h16"/></svg></div>
           <h1>${t}</h1>${s ? `<p>${s}</p>` : ""}${n ? `<small>${n}</small>` : ""}`; c.classList.add("on");
         document.getElementById("rec-layer").classList.add("carding"); }, [title, sub, note]);
-      await sleep(ms);
+      const v = tts(speak(cardSpeech(title, sub, note))); if (v) cue(v, 700);
+      await sleep(Math.max(ms, v ? 700 + v.ms + 900 : 0));
       await page.evaluate(() => { document.getElementById("rec-card").classList.remove("on"); document.getElementById("rec-layer").classList.remove("carding"); }); await sleep(700);
     },
     async move(x, y, steps = 28) {
@@ -309,6 +371,7 @@ const outro = async S => {
   await S.card("BioGas Portal", "Λειτουργία, παρακολούθηση και συμμόρφωση της μονάδας σε ένα σημείο.", "Ευχαριστούμε", 5200);
 };
 
+prepareNarration();
 const parts = [];
 parts.push(await record("1_desktop", { width: 1600, height: 900, dsf: 1.2 }, desktop));
 parts.push(await record("2_phone", { width: 390, height: 844, dsf: 2.6, mobile: true }, phone));
