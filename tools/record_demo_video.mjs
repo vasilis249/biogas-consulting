@@ -10,7 +10,7 @@
 import { chromium } from "playwright";
 import { spawn, execFileSync } from "node:child_process";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, existsSync, rmSync } from "node:fs";
+import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, existsSync, renameSync, rmSync } from "node:fs";
 import { createHash } from "node:crypto";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -44,11 +44,15 @@ function tts(text) {
   if (clips.has(text)) return clips.get(text);
   mkdirSync(ttsDir, { recursive: true });
   const file = path.join(ttsDir, createHash("sha1").update(VOICE + "|" + text).digest("hex") + ".mp3");
-  if (!existsSync(file)) {
-    const proxy = process.env.HTTPS_PROXY || process.env.https_proxy;
-    execFileSync("edge-tts", ["--voice", VOICE, "--text", text, "--write-media", file, ...(proxy ? ["--proxy", proxy] : [])], { stdio: "ignore" });
+  const duration = f => { try { return Number(execFileSync("ffprobe", ["-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", f], { stdio: ["ignore", "pipe", "ignore"] }).toString()) || 0; } catch { return 0; } };
+  const proxy = process.env.HTTPS_PROXY || process.env.https_proxy;
+  for (let attempt = 1; !existsSync(file); attempt++) {     // write to a temp file and keep it only if it decodes
+    const part = file + ".part";
+    try { execFileSync("edge-tts", ["--voice", VOICE, "--text", text, "--write-media", part, ...(proxy ? ["--proxy", proxy] : [])], { stdio: "ignore" }); } catch {}
+    if (duration(part) > 0.3) renameSync(part, file);
+    else { rmSync(part, { force: true }); if (attempt >= 3) throw new Error(`narration failed (${VOICE}): ${text}`); }
   }
-  const ms = Math.round(1000 * Number(execFileSync("ffprobe", ["-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", file]).toString()));
+  const ms = Math.round(1000 * duration(file));
   const clip = { file, ms }; clips.set(text, clip); return clip;
 }
 function prepareNarration() {                                // synthesize every line up front, so recording time is not spent waiting
