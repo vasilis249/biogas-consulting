@@ -473,6 +473,7 @@
     const eta = R.plant.eta_el || null;
     DB.units = [{ id: "un-real", tenant_id: T, name: dg.length > 1 ? `Μονάδα βιοαερίου (${dg.length} χωνευτές)` : "Μονάδα βιοαερίου", location: null,
       capacity_kw: R.plant.capacity_kw_estimate || null, digester_m3: vol, eta_el: eta,
+      digesters: dg.map((v, i) => ({ name: `Χωνευτής ${i + 1}`, volume_m3: v })),
       notes: "Από το ημερήσιο report " + R.source + ". Ισχύς ΣΗΘ = εκτίμηση από τα δεδομένα. "
         + (dg.length ? `Χωνευτές: ${dg.map((v, i) => `Χ${i + 1} ${fmt(v)} m³`).join(", ")} — σύνολο ${fmt(vol)} m³· η τροφοδοσία του report είναι για όλη τη μονάδα, οπότε OLR/HRT υπολογίζονται στον συνολικό όγκο. `
                      : "Όγκος χωνευτή άγνωστος (χρειάζεται για OLR/HRT). ")

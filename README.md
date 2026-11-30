@@ -33,6 +33,7 @@ db/migrations/0010_production_integrity_roles.sql  # 1 εγγραφή παραγ
 db/migrations/0011_trends_daily_readings.sql      # συναγερμοί τάσης, ημερήσια θερμοκρασία, προγρ. στάση ΣΗΘ, σημειώσεις τροφοδοσίας
 db/migrations/0012_shift_incidents_maintenance.sql # βάρδια, συμβάντα, επαφές & κάρτες έκτακτης ανάγκης, συντήρηση ΣΗΘ
 db/migrations/0013_unit_chp_efficiency.sql       # η_el ΣΗΘ ανά μονάδα (αντί για σταθερό 40%)
+db/migrations/0014_unit_digesters.sql            # λίστα χωνευτών ανά μονάδα (εικόνα 3D, συνολικός όγκος)
 docs/DESIGN.md                  # αρχιτεκτονική, data model, roadmap
 ```
 

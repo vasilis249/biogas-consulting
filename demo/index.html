@@ -6,21 +6,20 @@
 <title>BioGas — DEMO</title>
 <style>
   :root{
-    --bg:#f3eee2; --surface:#fffdf8; --surface-2:#f8f2e7;
-    --ink:#212c25; --muted:#69726a; --faint:#9aa295;
-    --primary:#2d6a49; --primary-ink:#ffffff; --primary-soft:#e4efe3;
-    --accent:#b5663f; --accent-soft:#f6e9df;
-    --border:#e9e1d0; --shadow:0 1px 2px rgba(45,55,40,.05),0 8px 24px rgba(60,50,30,.07);
-    --ok:#2d6a49; --low:#2563c0; --high:#bb3b2c; --warn:#b9771a;
-    --radius:14px; --r-sm:9px;
-    --font:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+    /* minimal, neutral system: one green accent, status colours only for state */
+    --bg:#f5f6f4; --surface:#ffffff; --surface-2:#f4f6f3;
+    --ink:#17201b; --muted:#59645d; --faint:#6b766f;
+    --primary:#1f6b4a; --primary-ink:#ffffff; --primary-soft:#e9f3ed;
+    --accent:#a85d36; --accent-soft:#f6ece5;
+    --border:#e3e7e2; --shadow:0 1px 2px rgba(16,24,20,.05);
+    --ok:#1f7a4f; --low:#2558b0; --high:#b8352a; --warn:#a86a0c;
+    --radius:12px; --r-sm:8px;
+    --font:"Inter",-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
   }
   *{box-sizing:border-box}
   html,body{margin:0;height:100%;max-width:100%;overflow-x:hidden}
   body{font-family:var(--font);color:var(--ink);font-size:15px;line-height:1.45;-webkit-font-smoothing:antialiased;
-       background:var(--bg);
-       background-image:radial-gradient(1200px 600px at 100% -5%,rgba(45,106,73,.06),transparent 60%),radial-gradient(900px 500px at -10% 110%,rgba(181,102,63,.05),transparent 55%);
-       background-attachment:fixed;}
+       background:var(--bg);font-feature-settings:"cv11","ss01";}
   button{font-family:inherit;cursor:pointer}
   input,select,textarea{font-family:inherit;font-size:15px}
   a{color:var(--primary)}
@@ -128,6 +127,30 @@
   .grid-entry input{width:100%}
   .ideal{font-size:12px;color:var(--faint)}
 
+  /* ---------- plant scene (3D) ---------- */
+  .quick{display:flex;gap:8px;flex-wrap:wrap}
+  .dg-list{display:flex;flex-direction:column;gap:8px;margin-bottom:10px}
+  .dg-row{display:grid;grid-template-columns:minmax(0,1fr) 130px auto;gap:8px;align-items:center}
+  .scene-panel{background:linear-gradient(180deg,#fbfcfb,#f1f4f1);border:1px solid var(--border);border-radius:var(--radius);margin-bottom:18px;overflow:hidden}
+  .scene-wrap{overflow-x:auto;padding:8px 12px 4px}
+  .plant-scene{display:block;width:100%;min-width:560px;height:auto;max-height:340px}
+  .plant-scene .sc-name{font:600 14px var(--font);fill:var(--ink)}
+  .plant-scene .sc-sub{font:500 12.5px var(--font);fill:var(--muted)}
+  .plant-scene .tank{cursor:pointer;outline:none}
+  .plant-scene .tank:hover path,.plant-scene .tank:focus-visible path{filter:brightness(1.03)}
+  .plant-scene .tank:focus-visible ellipse:first-child{stroke:var(--primary);stroke-width:2}
+  .plant-scene .gasflow path{animation:gasflow 1.6s linear infinite}
+  .plant-scene .dome{animation:breathe 6s ease-in-out infinite}
+  .plant-scene .flame{animation:flicker 1.2s ease-in-out infinite}
+  .plant-scene .exhaust circle{animation:rise 3s ease-in-out infinite}
+  @keyframes gasflow{to{stroke-dashoffset:-24}}
+  @keyframes breathe{0%,100%{transform:scaleY(1)}50%{transform:scaleY(1.04)}}
+  @keyframes flicker{0%,100%{transform:scale(1)}50%{transform:scale(1.08,.94)}}
+  @keyframes rise{0%,100%{opacity:.9;transform:translateY(0)}50%{opacity:.4;transform:translateY(-4px)}}
+  @media (prefers-reduced-motion:reduce){ .plant-scene *{animation:none !important} }
+  .uc{scroll-margin-top:16px}
+  .uc:target{border-color:var(--primary);box-shadow:0 0 0 3px var(--primary-soft)}
+
   /* ---------- «Σήμερα» ---------- */
   .today-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(360px,100%),1fr));gap:16px;margin-bottom:18px}
   .uc{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);box-shadow:var(--shadow);padding:16px 18px;min-width:0}
@@ -195,8 +218,46 @@
          pointer-events:none;max-width:calc(100vw - 32px)}   /* invisible toast must never swallow taps */
   .toast.show{opacity:1}
 
+  /* ---------- refined shell (minimal) ---------- */
+  #app{grid-template-columns:244px minmax(0,1fr)}
+  .tenant-box{display:flex;align-items:center;gap:8px;min-width:0}
+  .tenant-sel{padding:6px 10px;max-width:280px;min-width:0;width:auto}
+  #tenant-area{min-width:0;flex:1}
+  .topbar>div:first-child{min-width:0;flex:1}
+  @media (max-width:820px){ .tenant-lbl,.who{display:none !important} .tenant-sel{max-width:none;flex:1} .tenant-box{flex:1} .topbar{gap:8px;padding:8px 12px} }
+  .who{min-width:0;max-width:46vw} .who span{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .sidebar{padding:16px 12px;gap:2px}
+  .brand{font-weight:700;font-size:17px;letter-spacing:-.2px}
+  .nav-group{padding:14px 10px 6px;font-weight:600;font-size:11px;letter-spacing:.06em;color:var(--faint)}
+  .nav-item{gap:11px;padding:8px 10px;font-weight:500;font-size:14px;color:var(--muted);border-radius:8px;min-height:36px}
+  .nav-item:hover{background:var(--surface-2);color:var(--ink)}
+  .nav-item.active{background:var(--primary-soft);color:var(--primary);font-weight:600}
+  .nav-item .ic{width:18px;height:18px;display:inline-flex;flex:0 0 auto}
+  .nav-item .ic svg{width:18px;height:18px}
+  .nav-sos{color:var(--high) !important}
+  .nav-sep{margin:10px 6px}
+  .topbar{padding:10px 24px;min-height:56px}
+  .main{padding:28px 32px;max-width:1440px;width:100%;box-sizing:border-box}
+  h1.page-title{font-size:24px;font-weight:700;letter-spacing:-.4px}
+  .sub{font-size:14px}
+  .page-head{margin-bottom:22px}
+  .stat{border-radius:var(--radius);padding:16px 18px}
+  .stat .k{font-size:12.5px;font-weight:500}
+  .stat .v{font-size:26px;font-weight:700;letter-spacing:-.6px}
+  .panel{box-shadow:none}
+  .panel h3{font-size:15px;font-weight:600;padding:14px 18px}
+  th{background:transparent;color:var(--faint);font-weight:600;font-size:11.5px;letter-spacing:.05em}
+  tbody tr:hover{background:#fafbf9}
+  .btn{font-weight:500;border-radius:8px}
+  .btn.primary{font-weight:600}
+  .btn.primary:hover{background:#185a3d}
+  .badge{font-weight:600}
+  .card{box-shadow:var(--shadow)}
+  :focus-visible{outline:2px solid var(--primary);outline-offset:2px}
+  @media (max-width:820px){ .main{padding:20px 16px} }
+
   @media (max-width:820px){
-    #app{grid-template-columns:1fr;grid-template-areas:"top" "main";}
+    #app{grid-template-columns:minmax(0,1fr);grid-template-areas:"top" "main";}
     .sidebar{position:fixed;left:0;top:0;bottom:0;height:auto;width:230px;z-index:40;transform:translateX(-105%);transition:.2s;box-shadow:var(--shadow)}
     .sidebar.open{transform:none}
     .menu-btn{display:inline-flex !important}
@@ -281,38 +342,38 @@
 <div id="app" class="hidden">
   <div class="scrim hidden" id="scrim"></div>
   <aside class="sidebar" id="sidebar">
-    <div class="brand" style="font-size:18px;margin:4px 6px 16px"><span class="dot">◉</span> BioGas</div>
+    <div class="brand" style="margin:4px 8px 14px"><span class="dot"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 20V11a6 6 0 0 1 12 0v9M4 20h16"/></svg></span> BioGas</div>
     <div class="nav-group">Βάρδια</div>
-    <button class="nav-item active" data-view="dashboard"><span class="ic">☀</span> Σήμερα</button>
-    <button class="nav-item" data-view="feeding"><span class="ic">🌾</span> Τροφοδοσία</button>
-    <button class="nav-item" data-view="production"><span class="ic">⚡</span> Παραγωγή</button>
-    <button class="nav-item" data-view="bulk"><span class="ic">⊞</span> Εργαστήριο</button>
-    <button class="nav-item" data-view="digestate"><span class="ic">♻</span> Χώνευμα</button>
-    <button class="nav-item" data-view="alerts"><span class="ic">🔔</span> Συναγερμοί<span class="nav-badge hidden" id="alert-badge"></span></button>
-    <button class="nav-item" data-view="shift"><span class="ic">📋</span> Βάρδια</button>
-    <button class="nav-item" data-view="incidents"><span class="ic">⚠</span> Συμβάντα</button>
-    <button class="nav-item" data-view="maintenance"><span class="ic">🔧</span> Συντήρηση ΣΗΘ</button>
-    <button class="nav-item nav-sos" data-view="emergency"><span class="ic">🆘</span> Έκτακτα</button>
+    <button class="nav-item active" data-view="dashboard"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 15a8 8 0 1 1 16 0"/><path d="M12 15l4-5"/><path d="M3 19h18"/></svg></span> Σήμερα</button>
+    <button class="nav-item" data-view="feeding"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7h11v9H3z"/><path d="M14 10h4l3 3v3h-7"/><circle cx="7" cy="18" r="1.6"/><circle cx="17" cy="18" r="1.6"/></svg></span> Τροφοδοσία</button>
+    <button class="nav-item" data-view="production"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13 3L5 14h6l-1 7 8-11h-6z"/></svg></span> Παραγωγή</button>
+    <button class="nav-item" data-view="bulk"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 3h6M10 3v6L5 18a2 2 0 0 0 1.8 3h10.4A2 2 0 0 0 19 18l-5-9V3"/><path d="M7.5 14h9"/></svg></span> Εργαστήριο</button>
+    <button class="nav-item" data-view="digestate"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3c3 4 5 6.5 5 9.5a5 5 0 0 1-10 0C7 9.5 9 7 12 3z"/></svg></span> Χώνευμα</button>
+    <button class="nav-item" data-view="alerts"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 16V11a6 6 0 1 1 12 0v5l1.5 2h-15z"/><path d="M10 20a2 2 0 0 0 4 0"/></svg></span> Συναγερμοί<span class="nav-badge hidden" id="alert-badge"></span></button>
+    <button class="nav-item" data-view="shift"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="6" y="4" width="12" height="17" rx="2"/><path d="M9 3.5h6v3H9zM9 11h6M9 15h4"/></svg></span> Βάρδια</button>
+    <button class="nav-item" data-view="incidents"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4l9 16H3z"/><path d="M12 10v4M12 17v.5"/></svg></span> Συμβάντα</button>
+    <button class="nav-item" data-view="maintenance"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.5 5.5a4 4 0 0 0-5 5L4 16v4h4l5.5-5.5a4 4 0 0 0 5-5l-2.5 2.5-2.5-.5-.5-2.5z"/></svg></span> Συντήρηση ΣΗΘ</button>
+    <button class="nav-item nav-sos" data-view="emergency"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4"/><path d="M5.6 5.6l3.6 3.6M14.8 14.8l3.6 3.6M18.4 5.6l-3.6 3.6M9.2 14.8l-3.6 3.6"/></svg></span> Έκτακτα</button>
     <div class="nav-sep"></div>
     <div class="nav-group">Ανάλυση / σύμβουλος</div>
-    <button class="nav-item" data-view="opsreport"><span class="ic">📅</span> Αναφορά λειτουργίας</button>
-    <button class="nav-item" data-view="massbalance"><span class="ic">⚖</span> Ισοζύγιο</button>
-    <button class="nav-item" data-view="red3"><span class="ic">🌱</span> Αειφορία</button>
-    <button class="nav-item" data-view="samples"><span class="ic">🧪</span> Δείγματα</button>
-    <button class="nav-item" data-view="reports"><span class="ic">📊</span> Στατιστικά εργαστηρίου</button>
+    <button class="nav-item" data-view="opsreport"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M9 3v4M15 3v4"/></svg></span> Αναφορά λειτουργίας</button>
+    <button class="nav-item" data-view="massbalance"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v16M7 20h10M5 8h14"/><path d="M5 8l-2.5 6a3 3 0 0 0 5 0zM19 8l-2.5 6a3 3 0 0 0 5 0z"/></svg></span> Ισοζύγιο</button>
+    <button class="nav-item" data-view="red3"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 19c0-8 5-13 14-14-1 9-6 14-14 14z"/><path d="M5 19l7-7"/></svg></span> Αειφορία</button>
+    <button class="nav-item" data-view="samples"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 3h6M10 3v14a2 2 0 0 0 4 0V3M10 11h4"/></svg></span> Δείγματα</button>
+    <button class="nav-item" data-view="reports"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h16M7 16v-5M12 16V7M17 16v-8"/></svg></span> Στατιστικά εργαστηρίου</button>
     <div class="nav-sep"></div>
     <div class="nav-group">Διαχείριση</div>
-    <button class="nav-item" data-view="units"><span class="ic">🏭</span> Χωνευτές</button>
-    <button class="nav-item" data-view="feedstocks"><span class="ic">🧺</span> Υποστρώματα</button>
-    <button class="nav-item" data-view="params"><span class="ic">⚙</span> Παράμετροι</button>
-    <button class="nav-item nav-admin" data-view="finance"><span class="ic">€</span> Οικονομικά</button>
-    <button class="nav-item nav-admin" data-view="users"><span class="ic">👥</span> Χρήστες</button>
-    <button class="nav-item nav-admin" data-view="audit"><span class="ic">🗂</span> Αρχείο ενεργειών</button>
-    <button class="nav-item nav-platform" data-view="settings"><span class="ic">🎨</span> Ρυθμίσεις πελάτη</button>
-    <button class="nav-item" data-view="security"><span class="ic">🔒</span> Ασφάλεια</button>
+    <button class="nav-item" data-view="units"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><ellipse cx="12" cy="6" rx="7" ry="2.5"/><path d="M5 6v12c0 1.4 3.1 2.5 7 2.5s7-1.1 7-2.5V6"/></svg></span> Χωνευτές</button>
+    <button class="nav-item" data-view="feedstocks"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4l8 4-8 4-8-4z"/><path d="M4 12l8 4 8-4M4 16l8 4 8-4"/></svg></span> Υποστρώματα</button>
+    <button class="nav-item" data-view="params"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></svg></span> Παράμετροι</button>
+    <button class="nav-item nav-admin" data-view="finance"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 6.5a7 7 0 1 0 0 11M4 10h9M4 14h9"/></svg></span> Οικονομικά</button>
+    <button class="nav-item nav-admin" data-view="users"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3.2"/><path d="M3 20c.5-3.4 3-5.5 6-5.5s5.5 2.1 6 5.5"/><path d="M15.5 4.8a3.2 3.2 0 0 1 0 6.4M17.5 14.7c1.9.7 3.2 2.6 3.5 5.3"/></svg></span> Χρήστες</button>
+    <button class="nav-item nav-admin" data-view="audit"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></span> Αρχείο ενεργειών</button>
+    <button class="nav-item nav-platform" data-view="settings"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 3v2.5M12 18.5V21M3 12h2.5M18.5 12H21M5.6 5.6l1.8 1.8M16.6 16.6l1.8 1.8M18.4 5.6l-1.8 1.8M7.4 16.6l-1.8 1.8"/></svg></span> Ρυθμίσεις πελάτη</button>
+    <button class="nav-item" data-view="security"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="10" width="14" height="10" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg></span> Ασφάλεια</button>
     <div class="spacer"></div>
     <div class="nav-sep"></div>
-    <button class="nav-item" id="nav-logout"><span class="ic">⎋</span> Αποσύνδεση</button>
+    <button class="nav-item" id="nav-logout"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3M10 16l-4-4 4-4M6 12h10"/></svg></span> Αποσύνδεση</button>
   </aside>
 
   <header class="topbar">
@@ -337,6 +398,8 @@
 <div id="modal-root"></div>
 <div class="toast" id="toast"></div>
 
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
 <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
 <script>
 /*
@@ -1091,6 +1154,7 @@
     const eta = R.plant.eta_el || null;
     DB.units = [{ id: "un-real", tenant_id: T, name: dg.length > 1 ? `Μονάδα βιοαερίου (${dg.length} χωνευτές)` : "Μονάδα βιοαερίου", location: null,
       capacity_kw: R.plant.capacity_kw_estimate || null, digester_m3: vol, eta_el: eta,
+      digesters: dg.map((v, i) => ({ name: `Χωνευτής ${i + 1}`, volume_m3: v })),
       notes: "Από το ημερήσιο report " + R.source + ". Ισχύς ΣΗΘ = εκτίμηση από τα δεδομένα. "
         + (dg.length ? `Χωνευτές: ${dg.map((v, i) => `Χ${i + 1} ${fmt(v)} m³`).join(", ")} — σύνολο ${fmt(vol)} m³· η τροφοδοσία του report είναι για όλη τη μονάδα, οπότε OLR/HRT υπολογίζονται στον συνολικό όγκο. `
                      : "Όγκος χωνευτή άγνωστος (χρειάζεται για OLR/HRT). ")
@@ -1404,13 +1468,13 @@ function renderTenantArea(){
       area.append(el("button",{class:"btn sm primary",onclick:createTenant},"＋ Δημιουργία πρώτου πελάτη"));
       return;
     }
-    const sel = el("select",{class:"input",style:"padding:6px 10px;max-width:260px",onchange:async e=>{
+    const sel = el("select",{class:"input tenant-sel","aria-label":"Πελάτης",onchange:async e=>{
       state.tenantId=e.target.value; state.planner=null; state.feedLog=null; state.digLog=null; await loadRefData(); go(state.view);
     }});
     state.tenants.forEach(t=>sel.append(el("option",{value:t.id, ...(t.id===state.tenantId?{selected:"selected"}:{})},t.name)));
-    area.append(el("div",{style:"display:flex;align-items:center;gap:8px"},
-      el("span",{class:"small muted"},"Πελάτης:"), sel,
-      el("button",{class:"btn sm ghost",title:"Νέος πελάτης",onclick:createTenant},"＋")));
+    area.append(el("div",{class:"tenant-box"},
+      el("span",{class:"small muted tenant-lbl"},"Πελάτης:"), sel,
+      el("button",{class:"btn sm ghost",title:"Νέος πελάτης","aria-label":"Νέος πελάτης",onclick:createTenant},"＋")));
   } else {
     const t = state.tenants[0];
     area.append(el("div",{class:"pill"}, t? t.name : "Χωρίς αντιστοιχισμένο πελάτη"));
@@ -1478,6 +1542,86 @@ function renderNoTenant(){
 }
 
 /* ============================ Dashboard ============================ */
+/* ============================ Plant view — isometric 3D digesters (SVG) ============================
+   One scene per plant: its digesters (sized by volume, from units.digesters or digester_m3), a gas
+   header to the CHP and the flare. Pure SVG — no WebGL / library, so it works offline and on any
+   phone. State is colour AND text; every digester is a link to its card. */
+const unitDigesters = u => (Array.isArray(u.digesters) && u.digesters.length)
+  ? u.digesters.map(d=>({name:d.name, m3:Number(d.volume_m3)||0}))
+  : [{name:u.name, m3:Number(u.digester_m3)||0}];
+const SCENE_STATE = {ok:["#1f7a4f","Κανονικά"], warn:["#a86a0c","Προσοχή"], crit:["#b8352a","Κρίσιμο"]};
+function plantScene(items){
+  // items: [{unit, sev, prod (latest log), temp}]
+  const all=items.flatMap(it=>unitDigesters(it.unit).map(d=>d.m3)), vmax=Math.max(...all.filter(v=>v>0), 1);
+  const R=v=>v>0 ? 30+22*Math.sqrt(v/vmax) : 40;                      // radius ∝ √volume (52 px for the largest)
+  const G=34, ground=250;                                              // gap, ground line (y)
+  let x=40, parts=[], pipes=[], labels=[], minTop=ground, chpBoxes=[];
+  const fmt=v=>Number(v).toLocaleString("el-GR",{maximumFractionDigits:0});
+  items.forEach((it, ui)=>{
+    const u=it.unit, ds=unitDigesters(u), [col,txt]=SCENE_STATE[it.sev]||SCENE_STATE.ok;
+    const domeTops=[];
+    ds.forEach((d,di)=>{
+      const r=R(d.m3), h=r*1.2, ry=r*0.3, cx=x+r, yb=ground, yt=yb-h, dome=r*0.62;
+      domeTops.push([cx, yt-dome]); minTop=Math.min(minTop, yt-dome);
+      const id=`g${ui}_${di}`;
+      parts.push(`<a href="#uc-${esc(u.id)}" class="tank" aria-label="${esc(d.name)} · ${fmt(d.m3)} m³ · ${txt}">
+        <ellipse cx="${cx}" cy="${yb+6}" rx="${r*1.18}" ry="${ry*1.15}" fill="rgba(20,30,25,.07)"/>
+        <path d="M${cx-r} ${yt}V${yb}A${r} ${ry} 0 0 0 ${cx+r} ${yb}V${yt}Z" fill="url(#tankBody)" stroke="#c9d0cb" stroke-width="1"/>
+        <path d="M${cx-r} ${yt+h*.38}A${r} ${ry} 0 0 0 ${cx+r} ${yt+h*.38}M${cx-r} ${yt+h*.72}A${r} ${ry} 0 0 0 ${cx+r} ${yt+h*.72}" fill="none" stroke="#d6dcd8" stroke-width="1"/>
+        <ellipse cx="${cx}" cy="${yt}" rx="${r}" ry="${ry}" fill="#e6eae7" stroke="#c9d0cb" stroke-width="1"/>
+        <g class="dome" style="transform-origin:${cx}px ${yt}px">
+          <path d="M${cx-r*.97} ${yt}A${r*.97} ${dome} 0 0 1 ${cx+r*.97} ${yt}A${r*.97} ${ry*.95} 0 0 1 ${cx-r*.97} ${yt}Z" fill="url(#domeFill)" stroke="#8fae9a" stroke-width="1"/>
+          <path d="M${cx-r*.55} ${yt-dome*.62}A${r*.6} ${dome*.5} 0 0 1 ${cx+r*.2} ${yt-dome*.86}" fill="none" stroke="rgba(255,255,255,.55)" stroke-width="2" stroke-linecap="round"/>
+        </g>
+        <circle cx="${cx}" cy="${yt+h*.55}" r="5.5" fill="${col}" stroke="#fff" stroke-width="2"/>
+      </a>`);
+      labels.push(`<text x="${cx}" y="${yb+ry+26}" text-anchor="middle" class="sc-name">${esc(d.name)}</text>
+        <text x="${cx}" y="${yb+ry+43}" text-anchor="middle" class="sc-sub">${fmt(d.m3)} m³${it.temp!=null&&ds.length===1?` · ${String(it.temp).replace(".",",")} °C`:""}</text>`);
+      x+=2*r+G;
+    });
+    // CHP container (isometric box) + stack, and the flare
+    const running=it.prod && Number(it.prod.chp_hours)>0, flare=it.prod && Number(it.prod.flare_hours)>0;
+    const bx=x+6, bw=96, bd=34, bh=52, by=ground-bh;
+    chpBoxes.push({x:bx+bw/2, y:by-bd*0.5});
+    parts.push(`<g class="chp" aria-hidden="true">
+      <ellipse cx="${bx+bw/2+12}" cy="${ground+6}" rx="${bw*.68}" ry="12" fill="rgba(20,30,25,.07)"/>
+      <path d="M${bx} ${by}l${bd} ${-bd*.5}h${bw}l${-bd} ${bd*.5}z" fill="#eef1ef" stroke="#c9d0cb"/>
+      <path d="M${bx+bw} ${by}l${bd} ${-bd*.5}v${bh}l${-bd} ${bd*.5}z" fill="#cdd4cf" stroke="#c9d0cb"/>
+      <rect x="${bx}" y="${by}" width="${bw}" height="${bh}" fill="#dfe4e0" stroke="#c9d0cb"/>
+      <path d="M${bx+12} ${by+14}h${bw-24}M${bx+12} ${by+22}h${bw-24}M${bx+12} ${by+30}h${bw-24}" stroke="#c4ccc6" stroke-width="2" stroke-linecap="round"/>
+      <rect x="${bx+bw*.62}" y="${by-bd*.5-26}" width="9" height="26" fill="#c4ccc6"/>
+      ${running?`<g class="exhaust"><circle cx="${bx+bw*.62+4.5}" cy="${by-bd*.5-34}" r="5" fill="rgba(160,170,165,.35)"/><circle cx="${bx+bw*.62+9}" cy="${by-bd*.5-46}" r="7" fill="rgba(160,170,165,.22)"/></g>`:""}
+      <circle cx="${bx+bw-12}" cy="${by+bh-12}" r="5" fill="${running?"#1f7a4f":"#8a948e"}" stroke="#fff" stroke-width="2"/>
+    </g>`);
+    labels.push(`<text x="${bx+bw/2+8}" y="${ground+38}" text-anchor="middle" class="sc-name">ΣΗΘ${u.capacity_kw?` · ${fmt(u.capacity_kw)} kW`:""}</text>
+      <text x="${bx+bw/2+8}" y="${ground+55}" text-anchor="middle" class="sc-sub">${it.prod?(running?`${String(it.prod.chp_hours).replace(".",",")} h · ${fmt(Number(it.prod.kwh_el||0)/1000)} MWh`:"σε στάση"):"χωρίς στοιχεία"}</text>`);
+    const fx=bx+bw+bd+30;
+    parts.push(`<g class="flare" aria-hidden="true"><path d="M${fx} ${ground}V${ground-118}" stroke="#b7c0ba" stroke-width="4" stroke-linecap="round"/>
+      ${flare?`<path class="flame" style="transform-origin:${fx}px ${ground-120}px" d="M${fx} ${ground-120}c-7-9-3-17 0-24c3 7 7 15 0 24z" fill="#d9822b"/>`:`<circle cx="${fx}" cy="${ground-122}" r="3" fill="#b7c0ba"/>`}</g>`);
+    labels.push(`<text x="${fx}" y="${ground+38}" text-anchor="middle" class="sc-sub">πυρσός${flare?" · ενεργός":""}</text>`);
+    // gas header: dome apexes → common line → CHP roof
+    const hy=Math.min(...domeTops.map(t=>t[1]))-18;
+    domeTops.forEach(([tx,ty])=>pipes.push(`M${tx} ${ty+2}V${hy}`));
+    pipes.push(`M${domeTops[0][0]} ${hy}H${bx+bw/2+bd/2}V${by-bd*.5+2}`);
+    if(running) pipes.push({flow:`M${domeTops[0][0]} ${hy}H${bx+bw/2+bd/2}V${by-bd*.5+2}`});
+    x=fx+60;
+  });
+  const W=x, top=Math.min(minTop-26, ground-150), H=ground+66-top;      // frame = the drawing (flare reaches ground−146)
+  const statusList=items.map(it=>{ const [c,t]=SCENE_STATE[it.sev]||SCENE_STATE.ok; return `${it.unit.name}: ${t}`; }).join(" · ");
+  return `<svg class="plant-scene" viewBox="0 ${top} ${W} ${H}" role="img" aria-labelledby="scT scD" preserveAspectRatio="xMidYMid meet">
+    <title id="scT">Η μονάδα σε 3D</title><desc id="scD">${esc(statusList)}</desc>
+    <defs>
+      <linearGradient id="tankBody" x1="0" x2="1"><stop offset="0" stop-color="#d4dad6"/><stop offset=".35" stop-color="#f7f9f8"/><stop offset="1" stop-color="#c3cac5"/></linearGradient>
+      <linearGradient id="domeFill" x1="0" x2="1"><stop offset="0" stop-color="#a9c6b3"/><stop offset=".4" stop-color="#d6e7dc"/><stop offset="1" stop-color="#94b5a0"/></linearGradient>
+    </defs>
+    <path d="M0 ${ground+8}H${W}" stroke="#e3e7e2" stroke-width="1"/>
+    <g fill="none" stroke="#b9c2bc" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round">${pipes.filter(p=>typeof p==="string").map(d=>`<path d="${d}"/>`).join("")}</g>
+    <g fill="none" stroke="#1f7a4f" stroke-width="2" stroke-dasharray="3 9" stroke-linecap="round" class="gasflow">${pipes.filter(p=>p.flow).map(p=>`<path d="${p.flow}"/>`).join("")}</g>
+    ${parts.join("")}
+    <g>${labels.join("")}</g>
+  </svg>`;
+}
+
 /* ============================ «Σήμερα» — morning round per digester ============================
    Operator review Top-10 #4/#5: one card per digester with yesterday's production, the latest
    feeding (OLR/HRT), the latest lab values with trend arrows and 8-week sparklines, and the
@@ -1538,8 +1682,9 @@ async function renderDashboard(){
   const since=daysAgoDate(SPARK_DAYS);
   main.innerHTML = `<div class="page-head"><div>
       <h1 class="page-title">Σήμερα</h1>
-      <div class="sub">${new Date().toLocaleDateString("el-GR",{weekday:"long",day:"numeric",month:"long",year:"numeric"})} · πρωινός γύρος ανά χωνευτή</div>
-    </div></div>
+      <div class="sub">${new Date().toLocaleDateString("el-GR",{weekday:"long",day:"numeric",month:"long",year:"numeric"})}</div>
+    </div>${canWrite()?`<div class="quick"><button class="btn" onclick="go('feeding')">Τροφοδοσία</button><button class="btn primary" onclick="go('production')">＋ Παραγωγή ημέρας</button></div>`:""}</div>
+    <section class="scene-panel" aria-label="Η μονάδα"><div class="scene-wrap" id="dash-scene"></div></section>
     <div class="stats" id="dash-stats"></div>
     <div class="today-grid" id="dash-units"><div class="empty">Φόρτωση…</div></div>
     <div id="dash-plant"></div>`;
@@ -1565,6 +1710,7 @@ async function renderDashboard(){
     statTile("Ενεργοί συναγερμοί", act.length, actCrit?'var(--high)':(act.length?'var(--warn)':'var(--ok)'))+
     statTile("Κρίσιμες", actCrit, actCrit?'var(--high)':'var(--ok)');
 
+  const sceneItems=[];
   const cards=state.units.map(u=>{
     const P=prod.filter(r=>r.unit_id===u.id), last=P[P.length-1], prevP=P[P.length-2];
     const F=feed.filter(d=>d.unit_id===u.id), lf=F[F.length-1];
@@ -1601,7 +1747,8 @@ async function renderDashboard(){
     const issues=groups.map(g=>`<details class="issue ${g.sev}"><summary>${g.sev==="critical"?"⛔":"⚠"} <b>${esc(g.title)}</b> <span class="muted">· ${g.items.length} ${g.items.length===1?"ένδειξη":"ενδείξεις"}</span></summary>`
       + (g.hint?`<div class="small" style="margin:6px 0">${esc(g.hint)}</div>`:"")
       + `<ul>${g.items.map(a=>`<li>${sevBadge(a.severity)} ${esc(a.message||a.metric||"")}</li>`).join("")}</ul></details>`).join("");
-    return `<section class="uc" data-unit="${u.id}"><div class="uc-head"><h2>${esc(u.name)}</h2>
+    sceneItems.push({unit:u, sev, prod:last, temp:last&&last.digester_temp_c});
+    return `<section class="uc" id="uc-${esc(u.id)}" data-unit="${u.id}"><div class="uc-head"><h2>${esc(u.name)}</h2>
         <span class="light ${sev}" role="status"><span aria-hidden="true">${light[0]}</span> ${light[1]}</span></div>
       ${groups.length?`<div class="uc-diag">${groups.slice(0,2).map(g=>`<span class="badge ${g.sev==="critical"?"high":"warnb"}">${esc(g.title)}</span>`).join(" ")}</div>`:""}
       <div class="uc-kpis">${kpis}</div>
@@ -1612,7 +1759,9 @@ async function renderDashboard(){
       <div class="uc-issues">${issues||`<div class="small" style="color:var(--ok)">✓ Κανένας ενεργός συναγερμός</div>`}</div>
     </section>`;
   });
-  $("#dash-units").innerHTML = cards.join("") || `<div class="empty">Πρόσθεσε πρώτα χωνευτές στις «Μονάδες».</div>`;
+  $("#dash-units").innerHTML = cards.join("") || `<div class="empty">Πρόσθεσε πρώτα χωνευτές στις «Χωνευτές».</div>`;
+  $("#dash-scene").innerHTML = sceneItems.length ? plantScene(sceneItems) : "";
+  $("#dash-scene").parentElement.classList.toggle("hidden", !sceneItems.length);
   const plant=act.filter(a=>!a.unit_id || !state.units.some(u=>u.id===a.unit_id));
   $("#dash-plant").innerHTML = plant.length ? `<div class="panel" id="dash-alerts"><h3 style="display:flex;justify-content:space-between;align-items:center">
       <span>🔔 Γενικοί συναγερμοί (χώνευμα, χωρίς χωνευτή)</span><button class="btn ghost sm" onclick="go('alerts')">Όλες →</button></h3>
@@ -2070,7 +2219,7 @@ async function renderUnits(){
   const body=$("#units-body");
   body.innerHTML=(data||[]).length ? table(
     ["Όνομα","Τοποθεσία","Σημειώσεις",""],
-    data.map(u=>[esc(u.name),esc(u.location||"—"),esc(u.notes||"—"),
+    data.map(u=>[esc(u.name)+(Array.isArray(u.digesters)&&u.digesters.length?`<div class="small muted">${u.digesters.length} χωνευτές · ${fmtNum(u.digester_m3)} m³</div>`:""),esc(u.location||"—"),`<div class="cell-wrap small">${esc(u.notes||"—")}</div>`,
       isAdmin()?`<span style="display:flex;gap:6px;justify-content:flex-end"><button class="btn ghost sm" data-edit="${u.id}">✎</button><button class="btn ghost sm danger" data-del="${u.id}">✕</button></span>`:""])
   ) : `<div class="empty">Καμία μονάδα. ${isAdmin()?"Πάτησε «Νέα μονάδα».":""}</div>`;
   (data||[]).forEach(u=>{
@@ -2089,9 +2238,12 @@ function unitForm(u){
     <div class="field"><label>Τοποθεσία</label><input class="input" id="u-loc" value="${esc(u?.location||"")}"></div>
     <div class="row">
       <div class="field"><label>Ισχύς ΣΗΘ (kWel)</label><input class="input" id="u-kw" type="number" step="any" value="${u?.capacity_kw??""}"></div>
-      <div class="field"><label>Όγκος χωνευτή (m³)</label><input class="input" id="u-vol" type="number" step="any" value="${u?.digester_m3??""}"></div>
+      <div class="field"><label>Συνολικός ενεργός όγκος (m³)</label><input class="input" id="u-vol" type="number" step="any" value="${u?.digester_m3??""}"></div>
       <div class="field"><label>η ηλεκτρ. ΣΗΘ (%)</label><input class="input" id="u-eta" type="number" step="0.1" min="1" max="99" value="${u?.eta_el!=null?+(u.eta_el*100).toFixed(2):""}" placeholder="π.χ. 42 (κενό = 40% ενδεικτικό)"></div>
     </div>
+    <div class="fieldset-sep">Χωνευτές (για την εικόνα της μονάδας και το OLR/HRT)</div>
+    <div id="u-dg" class="dg-list"></div>
+    <button class="btn sm" type="button" id="u-dg-add" style="margin:-4px 0 14px">＋ Χωνευτής</button>
     <div class="fieldset-sep">Αειφορία RED III (άρθρο 29 — κριτήρια GHG)</div>
     <div class="row">
       <div class="field"><label>Ημ/νία έναρξης λειτουργίας</label><input class="input" id="u-comm" type="date" value="${u?.commissioning_date||""}"></div>
@@ -2115,21 +2267,42 @@ function unitForm(u){
     <div class="field"><label>Σημειώσεις</label><textarea class="input" id="u-notes" rows="2">${esc(u?.notes||"")}</textarea></div>`;
   modal(u?"Επεξεργασία μονάδας":"Νέα μονάδα", body, async close=>{
     const name=$("#u-name").value.trim(); if(!name)return toast("Το όνομα είναι υποχρεωτικό.");
+    const dg=dgRows(); if($$("#u-dg .dg-row").length!==dg.length) return toast("Κάθε χωνευτής θέλει όνομα και θετικό όγκο.");
     const etaPct=$("#u-eta").value; if(etaPct!=="" && !(Number(etaPct)>0 && Number(etaPct)<100)) return toast("Ο βαθμός απόδοσης δίνεται σε % (π.χ. 42).");
     const payload={name,location:$("#u-loc").value.trim()||null,notes:$("#u-notes").value.trim()||null,
       capacity_kw:$("#u-kw").value!==""?Number($("#u-kw").value):null,
       digester_m3:$("#u-vol").value!==""?Number($("#u-vol").value):null,
       eta_el:$("#u-eta").value!==""?Number($("#u-eta").value)/100:null,
+      digesters:dgRows(),
       commissioning_date:$("#u-comm").value||null,
       rated_thermal_input_mw:$("#u-mw").value!==""?Number($("#u-mw").value):null,
       red_product:$("#u-rprod").value, red_case:Number($("#u-rcase").value),
       digestate_storage:$("#u-dgst").value, offgas_combustion:$("#u-offgas").checked};
+    if(payload.digesters.length) payload.digester_m3=payload.digesters.reduce((a,d)=>a+d.volume_m3,0);   // the DB trigger does the same
     const { error } = u
       ? await sb.from("units").update(payload).eq("id",u.id)
       : await sb.from("units").insert({...payload,tenant_id:state.tenantId});
     if(error)return toast("Σφάλμα: "+error.message);
     close(); toast(u?"Αποθηκεύτηκε":"Δημιουργήθηκε"); await loadRefData(); renderUnits();
   });
+  // digesters editor: rows of name + volume; with any rows the total volume is their sum
+  const box=$("#u-dg"), vol=$("#u-vol");
+  const draw=list=>{ box.innerHTML=list.map((d,i)=>`<div class="dg-row">
+      <input class="input dg-name" aria-label="Όνομα χωνευτή ${i+1}" value="${esc(d.name||"")}" placeholder="π.χ. Χ${i+1}">
+      <input class="input dg-vol" aria-label="Όγκος χωνευτή ${i+1} σε m³" type="number" min="1" step="any" inputmode="decimal" value="${d.volume_m3??""}" placeholder="m³">
+      <button class="btn ghost sm danger" type="button" data-dgdel="${i}" aria-label="Αφαίρεση χωνευτή ${i+1}">✕</button></div>`).join("");
+    box.querySelectorAll("input").forEach(x=>x.oninput=sync);
+    box.querySelectorAll("[data-dgdel]").forEach(b=>b.onclick=()=>{ const l=readRows(); l.splice(+b.dataset.dgdel,1); draw(l); sync(); });
+  };
+  const readRows=()=>$$("#u-dg .dg-row").map(r=>({name:r.querySelector(".dg-name").value, volume_m3:r.querySelector(".dg-vol").value}));
+  const sync=()=>{ const l=dgRows(), any=$$("#u-dg .dg-row").length>0; vol.readOnly=any;
+    if(any) vol.value=l.reduce((a,d)=>a+d.volume_m3,0)||""; };
+  $("#u-dg-add").onclick=()=>{ const l=readRows(); l.push({name:`Χ${l.length+1}`, volume_m3:""}); draw(l); sync(); box.querySelector(".dg-row:last-child .dg-vol").focus(); };
+  draw((u&&Array.isArray(u.digesters)?u.digesters:[]).map(d=>({...d}))); sync();
+}
+function dgRows(){
+  return $$("#u-dg .dg-row").map(r=>({name:r.querySelector(".dg-name").value.trim(), volume_m3:Number(r.querySelector(".dg-vol").value)}))
+    .filter(d=>d.name && d.volume_m3>0);
 }
 
 /* ============================ Parameters management ============================ */

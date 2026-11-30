@@ -26,13 +26,14 @@ test("real-data build replaces the synthetic data and computes the derived quant
     const p = D.production.find(r => r.log_date === "2026-11-25");
     return { units: D.units.length, samples: D.samples.length, digestate: D.digestate.length, prod: D.production.length, feed: D.feeding.length,
       tomato: D.feedstocks.find(f => f.id === "fs-r-tomato"), p, kwhTh: D.production.filter(r => r.kwh_th != null).length,
-      vol: D.units[0].digester_m3, unitNotes: D.units[0].notes, eta: D.units[0].eta_el,
+      vol: D.units[0].digester_m3, unitNotes: D.units[0].notes, dg: D.units[0].digesters, eta: D.units[0].eta_el,
       maize: D.feedstocks.find(f => f.id === "fs-p-corn_silage"), globalMaize: D.feedstocks.find(f => f.id === "fs-maize"),
       feedMaize: (D.feeding.find(f => f.feed_date === "2026-11-20" && f.mass_t === 30) || {}).feedstock_id }; });
   const fd = await page.evaluate(async () => (await sb.from("feeding_daily").select("*").eq("feed_date", "2026-11-27")).data[0]);
   s.olr = fd.olr; s.hrt = fd.hrt;
   assert.equal(s.units, 1);
   assert.equal(s.vol, 8000, "total volume of the 3 digesters");
+  assert.deepEqual(s.dg.map(d => d.volume_m3), [3000, 3000, 2000], "the 3 digesters are kept as a list (plant view)");
   assert.match(s.unitNotes, /Χ1 3\.000 m³, Χ2 3\.000 m³, Χ3 2\.000 m³/);
   const vs = 100 * 0.08 * 0.80 + 30 * 0.35 * 0.94;             // cow (catalogue) + maize silage (plant values)
   assert.ok(Math.abs(s.olr - vs * 1000 / 8000) < 0.01, `OLR on total volume (${s.olr})`);

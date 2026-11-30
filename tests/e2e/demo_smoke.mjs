@@ -457,6 +457,28 @@ check(Math.abs(opsMwh - sumKwh / 1000) < 0.06, `operations report: MWh = Σ dail
 check((await page.$$("#or-units tbody tr")).length === 2 && /Ώρες πυρσού/.test(await page.textContent("#or-body")), "per-digester table with CHP & flare hours");
 check(/Trip ΣΗΘ/.test(await page.textContent("#or-body")) || opsMonth !== (await page.evaluate(() => localMonth())), "incidents of the month included");
 
+console.log("UI — plant view & digesters");
+await go("dashboard");
+await waitFor(async () => !!(await page.$("#dash-scene svg.plant-scene")));
+check((await page.$$("#dash-scene a.tank")).length === 2, "3D plant view draws one tank per digester");
+check(/Κρίσιμο/.test(await page.$eval("#dash-scene svg desc", d => d.textContent)), "scene states are text too, not colour only");
+check((await page.$$("#sidebar .nav-item .ic svg")).length >= 20, "menu uses consistent line icons (no emoji)");
+await page.click('#dash-scene a.tank[href="#uc-un2"]', { force: true });   // the dome «breathes», so it is never «stable»
+await sleep(300);
+check(await page.evaluate(() => location.hash) === "#uc-un2", "clicking a digester opens its card");
+await go("units");
+await page.click('#units-body [data-edit="un1"]'); await sleep(300);
+await page.click("#u-dg-add"); await page.fill("#u-dg .dg-row:last-child .dg-name", "Χ1-Α"); await page.fill("#u-dg .dg-row:last-child .dg-vol", "1500");
+await page.click("#u-dg-add"); await page.fill("#u-dg .dg-row:last-child .dg-name", "Χ1-Β"); await page.fill("#u-dg .dg-row:last-child .dg-vol", "1000");
+check((await page.inputValue("#u-vol")) === "2500" && await page.$eval("#u-vol", e => e.readOnly), "digester list fills the total volume");
+await page.click(".modal .foot .btn.primary");
+await waitFor(async () => !(await page.$(".modal")));
+const un1 = await db(() => window.__BIOGAS_DEMO_DB__.units.find(u => u.id === "un1"));
+check(un1.digesters.length === 2 && un1.digester_m3 === 2500, "plant saved with its 2 digesters (total 2.500 m³)");
+await go("dashboard");
+await waitFor(async () => (await page.$$("#dash-scene a.tank")).length === 3);
+check((await page.$$("#dash-scene a.tank")).length === 3, "the view now shows 3 tanks (2 + 1)");
+
 console.log("English & mobile");
 await page.evaluate(() => localStorage.setItem("lp-lang", "en"));
 await page.reload({ waitUntil: "load" });
