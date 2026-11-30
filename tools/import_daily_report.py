@@ -5,9 +5,14 @@ materials fed per substrate, CHP operating hours / MWh, CH4 %, comments) into
 the JSON the demo build can load instead of its synthetic data.
 
     python3 -I tools/import_daily_report.py REPORT.xlsx OUT.json [--name "Plant name"] [--digesters 3000,3000,2000]
+                                            [--eta-el 0.40] [--substrates PROPS.xlsx]
 
 --digesters: active volume (m³) of each digester. The report's feed is for the whole plant,
 so OLR / HRT are computed on the total volume; the split per digester is not guessed.
+--eta-el: electrical efficiency of the CHP (fraction, e.g. 0.42); otherwise the indicative 0.40.
+--substrates: a sheet with the plant's own substrate data (columns «substrate», «DM %», «VS/DM %»,
+«m3 CH4/tVS», optional «% CH4» and «euro/m3ch4»). Rows are matched to the report's substrates by
+PROPS_ALIAS; unmatched rows are listed, never guessed.
 
 * Columns are matched by header name (the layout changes over the years); the
   header row is the one containing "pig". Unknown columns are reported, not guessed.
@@ -63,6 +68,13 @@ FIELD = {
     "ch4 %": "ch4",
     "corn silage reserve": "silage_stock", "corn silage balance (end day t )": "silage_stock", "corn silage balance": "silage_stock",
     "failures report / comments": "note",
+}
+# substrate-properties sheet: row name (normalised) → report substrate key
+PROPS_ALIAS = {
+    "cow manure": "cow", "cattle manure": "cow_solid", "chicken dung": "chicken", "whey": "whey",
+    "cheese sludge production": "milk", "pig manure": "pig", "maize silage": "corn_silage",
+    "fruit pulp": "orange", "corn flour": "dry_corn", "olive paste": "olive", "katsigaros": "katsigaros",
+    "rendering flesh wast": "slaughter", "rendering flesh waste": "slaughter",
 }
 IGNORED = {"output / hour", "plant efficiency", "glykerine balance", "soapstoak balance", "soapstoke balance"}
 SKIP_SHEETS = {"Historic DATA", "GRAPHICS"}
@@ -203,6 +215,32 @@ def read(path):
     return days, unknown, warn
 
 
+def read_props(path):
+    """The plant's own substrate data (TS, VS, BMP, CH4 %, cost) → {key: {...}}, plus unmatched names."""
+    ws = openpyxl.load_workbook(path, data_only=True).worksheets[0]
+    rows = list(ws.iter_rows(values_only=True))
+    hi = next(i for i, r in enumerate(rows) if r and r[0] and norm(r[0]) == "substrate")
+    hdr = [norm(v) if v else "" for v in rows[hi]]
+    col = lambda *names: next((hdr.index(n) for n in names if n in hdr), None)
+    c_dm, c_vs, c_bmp, c_ch4, c_eur = col("dm %"), col("vs/dm %"), col("m3 ch4/tvs"), col("% ch4"), col("euro/m3ch4")
+    props, unmatched = {}, []
+    for r in rows[hi + 1:]:
+        if not r or not isinstance(r[0], str) or norm(r[0]) in ("total", ""):
+            continue
+        dm, vs, bmp = num(r[c_dm]), num(r[c_vs]), num(r[c_bmp])
+        if dm is None or vs is None or bmp is None:
+            continue
+        key = PROPS_ALIAS.get(norm(r[0]))
+        if not key:
+            unmatched.append(r[0].strip())
+            continue
+        pct = lambda x: round(x * 100, 2) if x <= 1 else x          # 0.25 → 25 %
+        props[key] = {"src": r[0].strip(), "ts": pct(dm), "vs": pct(vs), "bmp": bmp,
+                      "ch4_pct": pct(num(r[c_ch4])) if c_ch4 is not None and num(r[c_ch4]) else None,
+                      "eur_m3ch4": num(r[c_eur]) if c_eur is not None and c_eur < len(r) else None}
+    return props, unmatched
+
+
 def main():
     if len(sys.argv) < 3:
         sys.exit(__doc__)
@@ -211,6 +249,10 @@ def main():
     digesters = [float(x) for x in sys.argv[sys.argv.index("--digesters") + 1].split(",")] if "--digesters" in sys.argv else []
     if any(v <= 0 for v in digesters):
         sys.exit("--digesters: θετικοί όγκοι σε m³, χωρισμένοι με κόμμα")
+    eta = float(sys.argv[sys.argv.index("--eta-el") + 1]) if "--eta-el" in sys.argv else None
+    if eta is not None and not 0 < eta < 1:
+        sys.exit("--eta-el: κλάσμα, π.χ. 0.42")
+    props, unmatched = read_props(sys.argv[sys.argv.index("--substrates") + 1]) if "--substrates" in sys.argv else ({}, [])
     days, unknown, warn = read(src)
     mwh = sorted(r["mwh"] for r in days if r.get("mwh"))
     h = [r for r in days if r.get("mwh") and r.get("h")]
@@ -218,12 +260,17 @@ def main():
     rate = sorted(r["mwh"] / r["h"] for r in h if r["h"] >= 12)
     cap_kw = round(rate[int(len(rate) * 0.99)] * 1000 / 50) * 50 if rate else None
     subs = collections.Counter(k for r in days for k in r["f"])
-    data = {"source": src.split("/")[-1], "plant": {"name": name, "capacity_kw_estimate": cap_kw, "digesters_m3": digesters},
+    data = {"source": src.split("/")[-1], "plant": {"name": name, "capacity_kw_estimate": cap_kw, "digesters_m3": digesters, "eta_el": eta},
+            "substrate_props": props,
             "first": days[0]["d"], "last": days[-1]["d"], "substrates": dict(subs), "days": days}
     with open(out, "w", encoding="utf-8") as fh:
         json.dump(data, fh, ensure_ascii=False, separators=(",", ":"))
     print(f"{len(days)} ημέρες {days[0]['d']} → {days[-1]['d']}; υποστρώματα: {dict(subs.most_common())}")
     print(f"ημερήσια MWh: min {mwh[0]} · median {mwh[len(mwh)//2]} · max {mwh[-1]}; εκτίμηση ισχύος ΣΗΘ ≈ {cap_kw} kW")
+    if props:
+        print("ιδιότητες υποστρωμάτων της μονάδας:", {k: f"{v['src']} TS {v['ts']} VS {v['vs']} BMP {v['bmp']}" for k, v in props.items()})
+    if unmatched:
+        print("ΓΡΑΜΜΕΣ ΙΔΙΟΤΗΤΩΝ ΧΩΡΙΣ ΑΝΤΙΣΤΟΙΧΙΣΗ (δεν χρησιμοποιήθηκαν):", unmatched)
     if unknown:
         print("ΑΓΝΩΣΤΕΣ ΣΤΗΛΕΣ (δεν εισήχθησαν):", dict(unknown))
     for w in warn:

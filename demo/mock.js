@@ -457,12 +457,26 @@
     // the report's feed is for the whole plant → one unit with the total active volume (no per-digester split is guessed)
     const dg = R.plant.digesters_m3 || [], vol = dg.reduce((a, b) => a + b, 0) || null;
     const fmt = v => Number(v).toLocaleString("el-GR");
+    // the plant's own substrate data (TS, VS, BMP, cost) replace the catalogue values: a global entry gets a
+    // plant copy (as «Προσαρμογή» does), an own entry is updated
+    const PR = R.substrate_props || {};
+    Object.entries(PR).forEach(([k, p]) => {
+      if (!MAP[k]) return;
+      const base = DB.feedstocks.find(f => f.id === MAP[k]); if (!base) return;
+      const ch4t = p.ts / 100 * p.vs / 100 * p.bmp;
+      const upd = { ts_pct: p.ts, vs_pct: p.vs, bmp: p.bmp,
+        price_eur_t: p.eur_m3ch4 != null ? Math.round(p.eur_m3ch4 * ch4t * 100) / 100 : base.price_eur_t,
+        notes: `Τιμές της μονάδας («${p.src}»)${p.ch4_pct ? ` · CH₄ ${p.ch4_pct}%` : ""}${p.eur_m3ch4 != null ? ` · ${p.eur_m3ch4} €/m³ CH₄` : ""}` };
+      if (base.tenant_id) Object.assign(base, upd);
+      else { const id = "fs-p-" + k; DB.feedstocks.push({ ...base, ...upd, id, tenant_id: T, created_at: created }); MAP[k] = id; }
+    });
+    const eta = R.plant.eta_el || null;
     DB.units = [{ id: "un-real", tenant_id: T, name: dg.length > 1 ? `Μονάδα βιοαερίου (${dg.length} χωνευτές)` : "Μονάδα βιοαερίου", location: null,
-      capacity_kw: R.plant.capacity_kw_estimate || null, digester_m3: vol,
+      capacity_kw: R.plant.capacity_kw_estimate || null, digester_m3: vol, eta_el: eta,
       notes: "Από το ημερήσιο report " + R.source + ". Ισχύς ΣΗΘ = εκτίμηση από τα δεδομένα. "
         + (dg.length ? `Χωνευτές: ${dg.map((v, i) => `Χ${i + 1} ${fmt(v)} m³`).join(", ")} — σύνολο ${fmt(vol)} m³· η τροφοδοσία του report είναι για όλη τη μονάδα, οπότε OLR/HRT υπολογίζονται στον συνολικό όγκο. `
                      : "Όγκος χωνευτή άγνωστος (χρειάζεται για OLR/HRT). ")
-        + "Βιοαέριο m³ = υπολογισμός από την ηλεκτρική παραγωγή (η_el 40%, 9,97 kWh/m³ CH₄) — δεν υπάρχει μετρητής αερίου στο αρχείο.",
+        + `Βιοαέριο m³ = υπολογισμός από την ηλεκτρική παραγωγή (η_el ${Math.round((eta || ETA) * 1000) / 10}%, 9,97 kWh/m³ CH₄) — δεν υπάρχει μετρητής αερίου στο αρχείο.`,
       commissioning_date: null, rated_thermal_input_mw: null, red_case: 1, digestate_storage: "open", red_product: "electricity",
       offgas_combustion: false, created_at: created }];
     let n = 0;
@@ -475,7 +489,7 @@
       const notes = [r.note, r.te ? `Ιχνοστοιχεία ${r.te} kg` : null].filter(Boolean).join(" · ") || null;
       DB.production.push({ id: "rp" + (++n), tenant_id: T, unit_id: "un-real", log_date: r.d,
         feedstock_t: r.f && Object.keys(r.f).length ? Math.round(Object.values(r.f).reduce((a, b) => a + b, 0) * 10) / 10 : (r.tot ?? null),
-        biogas_m3: kwh != null && ch4 ? Math.round(kwh / (ETA * CH4_KWH * ch4 / 100)) : null, ch4_pct: ch4,
+        biogas_m3: kwh != null && ch4 ? Math.round(kwh / ((eta || ETA) * CH4_KWH * ch4 / 100)) : null, ch4_pct: ch4,
         kwh_el: kwh, kwh_th: null, chp_hours: r.h ?? null, flare_hours: null, planned_stop: false, digester_temp_c: null,
         notes, created_by: OP, created_at: at });
     });

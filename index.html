@@ -1170,6 +1170,7 @@ function unitForm(u){
     <div class="row">
       <div class="field"><label>Ισχύς ΣΗΘ (kWel)</label><input class="input" id="u-kw" type="number" step="any" value="${u?.capacity_kw??""}"></div>
       <div class="field"><label>Όγκος χωνευτή (m³)</label><input class="input" id="u-vol" type="number" step="any" value="${u?.digester_m3??""}"></div>
+      <div class="field"><label>η ηλεκτρ. ΣΗΘ (%)</label><input class="input" id="u-eta" type="number" step="0.1" min="1" max="99" value="${u?.eta_el!=null?+(u.eta_el*100).toFixed(2):""}" placeholder="π.χ. 42 (κενό = 40% ενδεικτικό)"></div>
     </div>
     <div class="fieldset-sep">Αειφορία RED III (άρθρο 29 — κριτήρια GHG)</div>
     <div class="row">
@@ -1194,9 +1195,11 @@ function unitForm(u){
     <div class="field"><label>Σημειώσεις</label><textarea class="input" id="u-notes" rows="2">${esc(u?.notes||"")}</textarea></div>`;
   modal(u?"Επεξεργασία μονάδας":"Νέα μονάδα", body, async close=>{
     const name=$("#u-name").value.trim(); if(!name)return toast("Το όνομα είναι υποχρεωτικό.");
+    const etaPct=$("#u-eta").value; if(etaPct!=="" && !(Number(etaPct)>0 && Number(etaPct)<100)) return toast("Ο βαθμός απόδοσης δίνεται σε % (π.χ. 42).");
     const payload={name,location:$("#u-loc").value.trim()||null,notes:$("#u-notes").value.trim()||null,
       capacity_kw:$("#u-kw").value!==""?Number($("#u-kw").value):null,
       digester_m3:$("#u-vol").value!==""?Number($("#u-vol").value):null,
+      eta_el:$("#u-eta").value!==""?Number($("#u-eta").value)/100:null,
       commissioning_date:$("#u-comm").value||null,
       rated_thermal_input_mw:$("#u-mw").value!==""?Number($("#u-mw").value):null,
       red_product:$("#u-rprod").value, red_case:Number($("#u-rcase").value),
@@ -1700,7 +1703,8 @@ function exportProductionXlsx(){
 
 /* ============================ BioGas — shared (Phase 7) ============================ */
 const CH4_KWH = 9.97;   // kWh per m³ CH₄ (lower heating value)
-const ETA_EL  = 0.40;   // indicative CHP electrical efficiency
+const ETA_EL  = 0.40;   // indicative CHP electrical efficiency — used only when the plant has no units.eta_el (0013)
+const unitEta = u => (u && Number(u.eta_el) > 0 && Number(u.eta_el) < 1) ? Number(u.eta_el) : ETA_EL;
 const N_LIMIT = 170;    // kg N/ha/yr — Nitrates Directive, vulnerable zones (ΖΕΝ)
 const FEED_CAT  = {manure:"Κοπριά",energy_crop:"Ενεργειακή καλλιέργεια",agro_industrial:"Αγροβιομηχανικό",food_waste:"Απόβλητα τροφίμων",other:"Άλλο"};
 const RED_CLASS = {manure:"Κοπριά (wet manure)",maize:"Ενεργειακή καλλιέργεια (maize whole plant)",biowaste:"Βιοαπόβλητα (biowaste)",other:"Άλλο — απαιτεί πραγματικό υπολογισμό"};
@@ -1948,7 +1952,7 @@ function plannerCalc(){
   });
   const vol=Number(u.digester_m3)||0, cap=Number(u.capacity_kw)||0;
   const olr=vol>0 ? vs*1000/vol : null, hrt=(vol>0&&mass>0) ? vol/mass : null;
-  const kwh=ch4*CH4_KWH*ETA_EL, cover=(cap>0&&mass>0) ? kwh/(cap*24)*100 : null, cn=cnV>0 ? cnW/cnV : null;
+  const kwh=ch4*CH4_KWH*unitEta(u), cover=(cap>0&&mass>0) ? kwh/(cap*24)*100 : null, cn=cnV>0 ? cnW/cnV : null;
   return {per,mass,vs,ch4,cost,olr,hrt,kwh,cover,cn,unit:u};
 }
 function updatePlannerCalc(){
@@ -1958,7 +1962,7 @@ function updatePlannerCalc(){
     tr.querySelector(".pl-c-ch4").textContent=fmtNum(Math.round(p.c));
     tr.querySelector(".pl-c-cost").textContent=fmtNum(Math.round(p.co)); });
   const info=$("#pl-unitinfo");
-  if(info) info.innerHTML = u.id ? `Χωνευτής <b>${fmtNum(u.digester_m3)} m³</b> · ΣΗΘ <b>${fmtNum(u.capacity_kw)} kWel</b> · η<sub>el</sub> ${Math.round(ETA_EL*100)}% (ενδεικτικό)`
+  if(info) info.innerHTML = u.id ? `Χωνευτής <b>${fmtNum(u.digester_m3)} m³</b> · ΣΗΘ <b>${fmtNum(u.capacity_kw)} kWel</b> · η<sub>el</sub> ${+(unitEta(u)*100).toFixed(1)}% ${Number(u.eta_el)>0?"(της μηχανής)":"(ενδεικτικό — ορίστε το στους «Χωνευτές»)"}`
     + (!(Number(u.digester_m3)>0) ? ` — <span style="color:var(--warn)">ορίστε όγκο χωνευτή στις «Μονάδες» για OLR/HRT</span>` : "") : "";
   const os=olrState(k.olr), hs=hrtState(k.hrt), cs=cnState(k.cn), vs=coverState(k.cover);
   const st=$("#pl-stats"); if(!st) return;

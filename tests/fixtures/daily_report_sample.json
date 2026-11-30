@@ -1,10 +1,1 @@
-{"source":"sample.xlsx","plant":{"name":"Δοκιμαστική Μονάδα (fixture)","capacity_kw_estimate":1000,"digesters_m3":[3000,3000,2000]},"first":"2026-11-20","last":"2026-11-27","substrates":{"cow":8,"corn_silage":8,"tomato":3},
-"days":[
-{"d":"2026-11-20","f":{"cow":100,"corn_silage":30},"h":24,"mwh":22,"ch4":55},
-{"d":"2026-11-21","f":{"cow":100,"corn_silage":30,"tomato":10},"h":24,"mwh":22.5,"ch4":55},
-{"d":"2026-11-22","f":{"cow":100,"corn_silage":30},"h":23,"mwh":21,"ch4":54},
-{"d":"2026-11-23","f":{"cow":100,"corn_silage":30,"tomato":10},"h":24,"mwh":22,"ch4":53},
-{"d":"2026-11-24","f":{"cow":100,"corn_silage":30},"h":24,"mwh":22,"ch4":52},
-{"d":"2026-11-25","f":{"cow":100,"corn_silage":30,"tomato":10},"h":18,"mwh":16,"ch4":51,"note":"Στάση μηχανής για έλεγχο","te":20},
-{"d":"2026-11-26","f":{"cow":100,"corn_silage":30},"h":24,"mwh":22,"ch4":53},
-{"d":"2026-11-27","f":{"cow":100,"corn_silage":30},"h":24,"mwh":22,"ch4":54}]}
+{"source": "sample.xlsx", "plant": {"name": "Δοκιμαστική Μονάδα (fixture)", "capacity_kw_estimate": 1000, "digesters_m3": [3000, 3000, 2000], "eta_el": 0.42}, "first": "2026-11-20", "last": "2026-11-27", "substrates": {"cow": 8, "corn_silage": 8, "tomato": 3}, "days": [{"d": "2026-11-20", "f": {"cow": 100, "corn_silage": 30}, "h": 24, "mwh": 22, "ch4": 55}, {"d": "2026-11-21", "f": {"cow": 100, "corn_silage": 30, "tomato": 10}, "h": 24, "mwh": 22.5, "ch4": 55}, {"d": "2026-11-22", "f": {"cow": 100, "corn_silage": 30}, "h": 23, "mwh": 21, "ch4": 54}, {"d": "2026-11-23", "f": {"cow": 100, "corn_silage": 30, "tomato": 10}, "h": 24, "mwh": 22, "ch4": 53}, {"d": "2026-11-24", "f": {"cow": 100, "corn_silage": 30}, "h": 24, "mwh": 22, "ch4": 52}, {"d": "2026-11-25", "f": {"cow": 100, "corn_silage": 30, "tomato": 10}, "h": 18, "mwh": 16, "ch4": 51, "note": "Στάση μηχανής για έλεγχο", "te": 20}, {"d": "2026-11-26", "f": {"cow": 100, "corn_silage": 30}, "h": 24, "mwh": 22, "ch4": 53}, {"d": "2026-11-27", "f": {"cow": 100, "corn_silage": 30}, "h": 24, "mwh": 22, "ch4": 54}], "substrate_props": {"corn_silage": {"src": "maize silage", "ts": 35, "vs": 94, "bmp": 370, "ch4_pct": 52, "eur_m3ch4": 0.45}, "tomato": {"src": "tomato pulp", "ts": 7, "vs": 90, "bmp": 320, "ch4_pct": null, "eur_m3ch4": null}}}

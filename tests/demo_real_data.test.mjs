@@ -16,6 +16,7 @@ execFileSync("node", ["demo/build.js"], { cwd: root, env: { ...process.env, DEMO
 test("real-data build replaces the synthetic data and computes the derived quantities", async () => {
   assert.ok(readFileSync(out, "utf8").includes("Δοκιμαστική Μονάδα (fixture)"));
   const browser = await chromium.launch();
+  try {
   const page = await browser.newPage();
   const errors = [];
   page.on("pageerror", e => errors.push(e.message));
@@ -25,21 +26,31 @@ test("real-data build replaces the synthetic data and computes the derived quant
     const p = D.production.find(r => r.log_date === "2026-11-25");
     return { units: D.units.length, samples: D.samples.length, digestate: D.digestate.length, prod: D.production.length, feed: D.feeding.length,
       tomato: D.feedstocks.find(f => f.id === "fs-r-tomato"), p, kwhTh: D.production.filter(r => r.kwh_th != null).length,
-      vol: D.units[0].digester_m3, unitNotes: D.units[0].notes }; });
+      vol: D.units[0].digester_m3, unitNotes: D.units[0].notes, eta: D.units[0].eta_el,
+      maize: D.feedstocks.find(f => f.id === "fs-p-corn_silage"), globalMaize: D.feedstocks.find(f => f.id === "fs-maize"),
+      feedMaize: (D.feeding.find(f => f.feed_date === "2026-11-20" && f.mass_t === 30) || {}).feedstock_id }; });
   const fd = await page.evaluate(async () => (await sb.from("feeding_daily").select("*").eq("feed_date", "2026-11-27")).data[0]);
   s.olr = fd.olr; s.hrt = fd.hrt;
   assert.equal(s.units, 1);
   assert.equal(s.vol, 8000, "total volume of the 3 digesters");
   assert.match(s.unitNotes, /Χ1 3\.000 m³, Χ2 3\.000 m³, Χ3 2\.000 m³/);
-  const vs = 100 * 0.08 * 0.80 + 30 * 0.33 * 0.95;             // cow + maize silage, registry TS/VS
+  const vs = 100 * 0.08 * 0.80 + 30 * 0.35 * 0.94;             // cow (catalogue) + maize silage (plant values)
   assert.ok(Math.abs(s.olr - vs * 1000 / 8000) < 0.01, `OLR on total volume (${s.olr})`);
   assert.ok(Math.abs(s.hrt - 8000 / 130) < 0.1, `HRT on total volume (${s.hrt})`);
   assert.equal(s.samples + s.digestate, 0, "synthetic lab / digestate wiped");
   assert.equal(s.prod, 8);
   assert.equal(s.feed, 19);
-  assert.match(s.tomato.notes, /να επιβεβαιωθούν/, "unmapped substrate added with indicative values, flagged");
+  assert.equal(s.tomato.tenant_id !== null, true, "substrate missing from the catalogue added as the plant's own");
+  assert.match(s.tomato.notes, /Τιμές της μονάδας/, "…and its values come from the plant's own data when given");
   assert.equal(s.p.kwh_el, 16000);
-  assert.equal(s.p.biogas_m3, Math.round(16000 / (0.40 * 9.97 * 0.51)), "biogas derived from electricity (η_el 40%)");
+  assert.equal(s.p.biogas_m3, Math.round(16000 / (0.42 * 9.97 * 0.51)), "biogas derived from electricity with the plant's η_el 42%");
+  assert.equal(s.eta, 0.42);
+  // plant's own substrate data: a plant copy of the global maize entry, the own tomato entry updated
+  assert.equal(s.maize.tenant_id !== null && s.maize.ts_pct === 35 && s.maize.vs_pct === 94 && s.maize.bmp === 370, true);
+  assert.equal(s.maize.price_eur_t, Math.round(0.45 * 0.35 * 0.94 * 370 * 100) / 100, "€/m³ CH₄ → €/t");
+  assert.equal(s.globalMaize.ts_pct, 33, "global catalogue untouched");
+  assert.equal(s.tomato.ts_pct, 7);
+  assert.equal(s.feedMaize, "fs-p-corn_silage", "feeding points at the plant's own entry");
   assert.match(s.p.notes, /Στάση μηχανής/);
   assert.match(s.p.notes, /Ιχνοστοιχεία 20 kg/);
   assert.equal(s.kwhTh, 0, "no thermal data invented");
@@ -48,7 +59,7 @@ test("real-data build replaces the synthetic data and computes the derived quant
   const th = await page.$$eval(".stat", t => (t.find(x => x.querySelector(".k").textContent === "Θερμική ενέργεια") || {}).textContent);
   assert.match(th, /—/, "unmetered heat shows «—», not 0");
   assert.deepEqual(errors, []);
-  await browser.close();
+  } finally { await browser.close(); }      // a failed assertion must not leave the browser (and the test) hanging
 });
 
 test("the committed demo keeps the synthetic data", () => {

@@ -1938,6 +1938,16 @@ begin
 end $$;
 -- <<< END PHASE12 OBJECTS
 
+-- Phase 13 — CHP electrical efficiency per plant (kept verbatim with migration 0013).
+-- >>> BEGIN PHASE13 OBJECTS
+alter table public.units add column if not exists eta_el numeric;
+do $$ begin
+  if not exists (select 1 from pg_constraint where conname = 'units_eta_el_check' and conrelid = 'public.units'::regclass) then
+    alter table public.units add constraint units_eta_el_check check (eta_el is null or (eta_el > 0 and eta_el < 1));
+  end if;
+end $$;
+-- <<< END PHASE13 OBJECTS
+
 -- ============================================================================
 --  End of schema. Seed data lives in db/seed.sql.
 -- ============================================================================

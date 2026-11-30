@@ -32,6 +32,7 @@ db/migrations/0004_phase4_storage.sql  # Storage bucket + policies (Supabase-onl
 db/migrations/0010_production_integrity_roles.sql  # 1 εγγραφή παραγωγής/χωνευτή/ημέρα, όρια, admin-only ρυθμίσεις
 db/migrations/0011_trends_daily_readings.sql      # συναγερμοί τάσης, ημερήσια θερμοκρασία, προγρ. στάση ΣΗΘ, σημειώσεις τροφοδοσίας
 db/migrations/0012_shift_incidents_maintenance.sql # βάρδια, συμβάντα, επαφές & κάρτες έκτακτης ανάγκης, συντήρηση ΣΗΘ
+db/migrations/0013_unit_chp_efficiency.sql       # η_el ΣΗΘ ανά μονάδα (αντί για σταθερό 40%)
 docs/DESIGN.md                  # αρχιτεκτονική, data model, roadmap
 ```
 
@@ -85,7 +86,8 @@ node --test tests/demo_real_data.test.mjs            # demo built from a plant's
 KPIs, RED III) υπολογίζονται από τους τύπους της εφαρμογής. **Το αποτέλεσμα περιέχει ιδιωτικά
 δεδομένα:** γράφεται στο `demo/private/` (git-ignored) ή όπου ορίσει το `DEMO_OUT`.
 ```bash
-python3 -I tools/import_daily_report.py REPORT.xlsx /κάπου/εκτός/repo/plant.json --name "Επωνυμία"
+python3 -I tools/import_daily_report.py REPORT.xlsx /κάπου/εκτός/repo/plant.json --name "Επωνυμία" \
+  --digesters 3000,3000,2000 --eta-el 0.40 --substrates ΙΔΙΟΤΗΤΕΣ.xlsx
 ```
 ```bash
 DEMO_DATA=/κάπου/εκτός/repo/plant.json node demo/build.js
