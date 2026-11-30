@@ -382,6 +382,7 @@ parts.push(await record("2_phone", { width: 390, height: 844, dsf: 2.6, mobile: 
 parts.push(await record("3_outro", { width: 1600, height: 900, dsf: 1.2 }, outro));
 const list = path.join(work, "list.txt");
 writeFileSync(list, parts.map(p => `file '${p}'`).join("\n"));
-execFileSync("ffmpeg", ["-y", "-loglevel", "error", "-f", "concat", "-safe", "0", "-i", list, "-c", "copy", "-movflags", "+faststart", OUT]);
+execFileSync("ffmpeg", ["-y", "-loglevel", "error", "-f", "concat", "-safe", "0", "-i", list, "-c:v", "copy",
+  ...(VOICE ? ["-af", "loudnorm=I=-16:TP=-1.5:LRA=11,aresample=48000"] : []), "-c:a", "aac", "-b:a", "160k", "-movflags", "+faststart", OUT]);
 rmSync(work, { recursive: true, force: true });
 console.log("video:", OUT);
