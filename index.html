@@ -121,6 +121,8 @@
   .modal .head{display:flex;align-items:center;justify-content:space-between;padding:16px 20px;border-bottom:1px solid var(--border)}
   .modal .head h3{margin:0;font-size:17px}
   .modal .pad{padding:20px}
+  .modal{overflow-x:hidden}
+  .modal .input{min-width:0}
   .modal .foot{display:flex;justify-content:flex-end;gap:10px;padding:14px 20px;border-top:1px solid var(--border);background:var(--surface-2)}
 
   .grid-entry th,.grid-entry td{padding:8px 12px}
@@ -981,7 +983,7 @@ function renderBulk(){
   if(!canWrite()){ $("#main").innerHTML=`<div class="panel"><div class="empty">Δεν έχεις δικαίωμα καταχώρησης (ρόλος: viewer).</div></div>`; return; }
   const main=$("#main");
   main.innerHTML = `<div class="page-head"><div>
-      <h1 class="page-title">Μαζική καταχώρηση</h1>
+      <h1 class="page-title">Εργαστήριο</h1>
       <div class="sub">Δημιούργησε δείγμα και καταχώρησε όλες τις μετρήσεις μαζί</div></div></div>
     <div class="panel" style="margin-bottom:16px"><div class="body" style="padding:18px">
       <div class="row">
@@ -2717,7 +2719,7 @@ function incidentForm(i, preset){
     <div class="field"><label>Τίτλος (τι συνέβη)</label><input class="input" id="if-title" maxlength="200" value="${esc(v("title"))}" placeholder="π.χ. Trip ΣΗΘ — υψηλή θερμοκρασία ψύξης"></div>
     <div class="row">
       <div class="field"><label>Έναρξη</label><input class="input" id="if-start" type="datetime-local" value="${toLocalInput(v("started_at")||new Date().toISOString())}"></div>
-      <div class="field"><label>Λήξη (κενό = σε εξέλιξη)</label><div style="display:flex;gap:6px"><input class="input" id="if-end" type="datetime-local" value="${toLocalInput(v("ended_at"))}"><button class="btn sm" type="button" id="if-now">Τώρα</button></div></div>
+      <div class="field"><label>Λήξη (κενό = σε εξέλιξη)</label><div style="display:flex;gap:6px;min-width:0"><input class="input" id="if-end" type="datetime-local" style="min-width:0;flex:1" value="${toLocalInput(v("ended_at"))}"><button class="btn sm" type="button" id="if-now">Τώρα</button></div></div>
     </div>
     <div class="field"><label>Περιγραφή</label><textarea class="input" id="if-desc" rows="3">${esc(v("description"))}</textarea></div>
     <div class="field"><label>Ενέργειες που έγιναν</label><textarea class="input" id="if-act" rows="3">${esc(v("actions"))}</textarea></div>
