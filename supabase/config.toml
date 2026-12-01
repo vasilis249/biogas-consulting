@@ -1,0 +1,13 @@
+# Supabase project config, read by the Supabase CLI and the GitHub integration.
+# On a push to main the integration applies supabase/migrations and deploys the functions
+# declared below to the production project. Auth/API settings in this file are NOT pushed to
+# production (no [remotes.production] block) — those stay in the dashboard.
+project_id = "biogas-consulting"
+
+# Alarm e-mail digest. Called by pg_cron with the CRON_SECRET header, not by a user → no JWT.
+# Secrets (RESEND_API_KEY, ALERTS_FROM, CRON_SECRET, APP_URL) are set in the dashboard;
+# see docs/ALERTS_EMAIL.md.
+[functions.send-alerts]
+enabled = true
+verify_jwt = false
+entrypoint = "./functions/send-alerts/index.ts"

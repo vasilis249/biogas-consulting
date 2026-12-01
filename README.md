@@ -37,7 +37,19 @@ db/migrations/0014_unit_digesters.sql            # λίστα χωνευτών �
 docs/DESIGN.md                  # αρχιτεκτονική, data model, roadmap
 ```
 
-## Setup
+## Deploy
+- **Frontend:** GitHub Pages από το `main` (root) — εφαρμογή στο `/`, demo στο `/demo/`.
+- **Βάση:** Supabase GitHub integration (Project Settings → Integrations → GitHub, working
+  directory `.`, production branch `main`, «Deploy to production»). Σε κάθε push στο `main`
+  εφαρμόζει όσα αρχεία του `supabase/migrations/` δεν έχουν τρέξει και κάνει deploy τη function
+  `send-alerts`. Τα αρχεία αυτά **παράγονται** από το `db/` — μην τα επεξεργάζεσαι με το χέρι:
+  ```bash
+  tools/sync_supabase_migrations.sh      # μετά από κάθε νέο db/migrations/00NN_*.sql
+  ```
+  Το `tests/sql/run_local.sh` αποτυγχάνει αν δεν είναι συγχρονισμένα. Το cron των email
+  (`0008`) τρέχει χειροκίνητα, αφού μπουν τα secrets — βλ. `docs/ALERTS_EMAIL.md`.
+
+## Setup (χειροκίνητα, χωρίς GitHub integration)
 1. Supabase project → `Project URL` + `anon key`.
 2. SQL editor: τρέξε `db/schema.sql`, μετά `db/seed.sql`, μετά `db/migrations/0004_phase4_storage.sql`.
    Υπάρχουσα εγκατάσταση: τρέξε μόνο τις νέες migrations με τη σειρά (π.χ. `db/migrations/0010_production_integrity_roles.sql`) — είναι idempotent.

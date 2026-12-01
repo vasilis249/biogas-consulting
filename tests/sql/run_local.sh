@@ -51,6 +51,17 @@ psqlx -d fresh -f tests/sql/test_phase12.sql
 psqlx -d fresh -f tests/sql/test_phase13.sql
 psqlx -d fresh -f tests/sql/test_phase14.sql
 
+echo "▶ supabase/migrations as the GitHub integration runs them (one transaction per file)"
+psqlx -d postgres -c "create database ghint"
+psqlx -d ghint -f tests/sql/supabase_shim.sql
+for f in supabase/migrations/*.sql; do
+  grep -q "storage\.buckets" "$f" && continue          # needs Supabase Storage — not in plain Postgres
+  psqlx -d ghint --single-transaction -f "$f" >/dev/null
+done
+psqlx -d ghint -At -f tests/sql/fingerprint.sql | diff -q - "$W/fresh.fp" >/dev/null \
+  && ok "applied in single transactions; schema identical to the fresh install" \
+  || { echo "✘ supabase/migrations give a different schema than db/schema.sql + seed"; exit 1; }
+
 echo "▶ UPGRADE path from $BASELINE"
 psqlx -d postgres -c "create database upgraded"
 psqlx -d upgraded -f tests/sql/supabase_shim.sql
@@ -127,6 +138,10 @@ for ph in 9:0009_red3_sustainability 10:0010_production_integrity_roles 11:0011_
   if [ -n "$(blk "$f")" ] && diff <(blk db/schema.sql) <(blk "$f") >/dev/null; then ok "PHASE$n block identical"
   else echo "✘ PHASE$n block in db/schema.sql differs from $f"; exit 1; fi
 done
+
+echo "▶ supabase/migrations (GitHub integration) in sync with db/"
+if bash tools/sync_supabase_migrations.sh --check >/dev/null; then ok "supabase/migrations up to date"
+else bash tools/sync_supabase_migrations.sh --check; echo "✘ run tools/sync_supabase_migrations.sh"; exit 1; fi
 
 echo "▶ FRESH vs UPGRADE schema fingerprint"
 if diff -u "$W/fresh.fp" "$W/upgraded.fp" > "$W/fp.diff"; then
