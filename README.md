@@ -38,7 +38,9 @@ docs/DESIGN.md                  # αρχιτεκτονική, data model, roadma
 ```
 
 ## Deploy
-- **Frontend:** GitHub Pages από το `main` (root) — εφαρμογή στο `/`, demo στο `/demo/`.
+- **Repo:** `vasilishar-hue/biogas-consulting`.
+- **Frontend:** GitHub Pages από το `main` (root) — εφαρμογή στο
+  `https://vasilishar-hue.github.io/biogas-consulting/`, demo στο `…/demo/`.
 - **Βάση:** Supabase GitHub integration (Project Settings → Integrations → GitHub, working
   directory `.`, production branch `main`, «Deploy to production»). Σε κάθε push στο `main`
   εφαρμόζει όσα αρχεία του `supabase/migrations/` δεν έχουν τρέξει και κάνει deploy τη function
