@@ -310,7 +310,8 @@
     <p class="muted small">Σύνδεσε το Supabase project σου. Το <b>anon key</b> είναι δημόσιο — αποθηκεύεται τοπικά στον browser.</p>
     <div id="setup-msg"></div>
     <div class="field"><label>Supabase URL</label><input id="su-url" class="input" placeholder="https://xxxx.supabase.co"></div>
-    <div class="field"><label>Supabase anon key</label><input id="su-key" class="input" placeholder="eyJ..."></div>
+    <div class="field"><label>Supabase anon key</label><input id="su-key" class="input" placeholder="eyJ... ή sb_publishable_..."></div>
+    <p class="muted" style="font-size:12.5px;margin:-4px 0 12px">Supabase → Project Settings → API: «Project URL» και «anon public» (ή «publishable») key. Ποτέ το service_role / secret.</p>
     <button class="btn primary" style="width:100%" id="su-save">Αποθήκευση & σύνδεση</button>
   </div>
 </div>
@@ -3432,9 +3433,23 @@ function promptMfa(user){
 
 /* ============================ auth UI wiring ============================ */
 let authMode="login";
+// Accepts the API URL, a dashboard link (…/dashboard/project/<ref>…) or the bare project ref.
+function normSupabaseUrl(v){
+  v=String(v||"").trim();
+  const m=v.match(/supabase\.com\/dashboard\/project\/([a-z0-9]{20})/i)||v.match(/^([a-z0-9]{20})$/i);
+  return m ? `https://${m[1].toLowerCase()}.supabase.co` : v.replace(/\/+$/,"");
+}
+// The secret / service_role key bypasses all row-level security: never let it into a browser.
+function isSecretSupabaseKey(k){
+  if(/^sb_secret_/i.test(k)) return true;
+  try{ return JSON.parse(atob(k.split(".")[1].replace(/-/g,"+").replace(/_/g,"/"))).role==="service_role"; }catch(e){ return false; }
+}
 $("#su-save").onclick=()=>{
-  const url=$("#su-url").value.trim().replace(/\/$/,""), key=$("#su-key").value.trim();
+  const url=normSupabaseUrl($("#su-url").value), key=$("#su-key").value.trim();
+  $("#su-url").value=url;
   if(!url||!key) return setMsg("#setup-msg","err","Συμπλήρωσε URL και anon key.");
+  if(!/^https:\/\/[^\s/]+$/.test(url)) return setMsg("#setup-msg","err","Το URL πρέπει να είναι της μορφής https://xxxx.supabase.co (Project Settings → API).");
+  if(isSecretSupabaseKey(key)) return setMsg("#setup-msg","err","Αυτό είναι το μυστικό κλειδί (service_role / secret) — δεν μπαίνει ποτέ σε browser. Βάλε το anon / publishable key.");
   localStorage.setItem("lp-url",url); localStorage.setItem("lp-key",key);
   CFG.url=url; CFG.key=key; setMsg("#setup-msg","ok","Αποθηκεύτηκε…"); boot();
 };
