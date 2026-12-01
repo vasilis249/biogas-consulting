@@ -1372,6 +1372,8 @@ const fmtDate = d => d ? new Date(d).toLocaleDateString("el-GR") : "—";
 const localDate = (d=new Date())=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`;
 const localMonth = (d=new Date())=>localDate(d).slice(0,7);
 const daysAgoDate = n=>{ const d=new Date(); d.setDate(d.getDate()-n); return localDate(d); };
+// Daily logs are entered for yesterday, so log views open on yesterday's month (on the 1st: last month).
+const logMonth = ()=>daysAgoDate(1).slice(0,7);
 const monthStart = ()=>{const d=new Date();return new Date(d.getFullYear(),d.getMonth(),1).toISOString();};
 let toastT;
 function toast(msg){const t=$("#toast");t.textContent=msg;t.classList.add("show");clearTimeout(toastT);toastT=setTimeout(()=>t.classList.remove("show"),2600);}
@@ -2645,7 +2647,7 @@ async function renderSettings(){
 function fmtNum(n){ return n==null||n==="" ? "—" : Number(n).toLocaleString("el-GR",{maximumFractionDigits:1}); }
 async function renderProduction(){
   const main=$("#main");
-  const defM=localMonth();
+  const defM=logMonth();
   main.innerHTML=`<div class="page-head">
       <div><h1 class="page-title">Παραγωγή</h1><div class="sub">Ημερήσιο log λειτουργίας & δείκτες απόδοσης (KPIs)</div></div>
       <div style="display:flex;gap:10px;align-items:flex-end">
@@ -2663,7 +2665,7 @@ async function renderProduction(){
   loadProduction();
 }
 async function loadProduction(){
-  const m=$("#pr-month").value||localMonth(), unit=$("#pr-unit").value;
+  const m=$("#pr-month").value||logMonth(), unit=$("#pr-unit").value;
   const [y,mo]=m.split("-").map(Number);
   const from=new Date(Date.UTC(y,mo-1,1)).toISOString().slice(0,10);
   const to=new Date(Date.UTC(y,mo,1)).toISOString().slice(0,10);
@@ -3832,7 +3834,7 @@ function serviceForm(m){
    What the owner and ΔΑΠΕΕΠ ask for every month: electricity/heat, CHP and flare hours, availability,
    feed by substrate, digestate out, incidents, alarms and services — per digester and for the plant. */
 async function renderOpsReport(){
-  const main=$("#main"), OR=state.opsRep||(state.opsRep={month:localMonth(), unit:""});
+  const main=$("#main"), OR=state.opsRep||(state.opsRep={month:logMonth(), unit:""});
   main.innerHTML=`<div class="page-head"><div><h1 class="page-title">Αναφορά λειτουργίας</h1>
       <div class="sub">Μηνιαία σύνοψη για ιδιοκτήτη & ΔΑΠΕΕΠ — ενέργεια, ώρες ΣΗΘ & πυρσού, διαθεσιμότητα, τροφοδοσία, χώνευμα, συμβάντα</div></div>
       <div style="display:flex;gap:10px;align-items:flex-end;flex-wrap:wrap">
@@ -3840,7 +3842,7 @@ async function renderOpsReport(){
         <div class="field" style="margin:0"><label>Χωνευτής</label><select class="input" id="or-unit"><option value="">Όλη η μονάδα</option>${state.units.map(u=>`<option value="${u.id}"${OR.unit===u.id?" selected":""}>${esc(u.name)}</option>`).join("")}</select></div>
         <button class="btn" id="or-xlsx">⤓ Excel</button><button class="btn" id="or-print">🖨 Εκτύπωση</button></div></div>
     <div id="or-body"><div class="empty">Φόρτωση…</div></div>`;
-  $("#or-month").onchange=e=>{ OR.month=e.target.value||localMonth(); renderOpsReport(); };
+  $("#or-month").onchange=e=>{ OR.month=e.target.value||logMonth(); renderOpsReport(); };
   $("#or-unit").onchange=e=>{ OR.unit=e.target.value; renderOpsReport(); };
   $("#or-print").onclick=()=>window.print();
   $("#or-xlsx").onclick=exportOpsReport;
