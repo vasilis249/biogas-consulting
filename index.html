@@ -413,8 +413,10 @@
    ========================================================================== */
 
 /* ---- Config: hardcode here, or leave blank and use the setup screen ---- */
-const HARDCODED_URL = "";
-const HARDCODED_KEY = "";
+// Production project. The publishable (anon) key is meant for browsers: data is protected by RLS.
+// Never put a service_role / sb_secret_ key here.
+const HARDCODED_URL = "https://hbrtjqtpzqhqiystnmcd.supabase.co";
+const HARDCODED_KEY = "sb_publishable_v-tk_LCeQjMmca5IVZngDA_v6tLrdnx";
 
 const CFG = {
   url: normSupabaseUrl(HARDCODED_URL || localStorage.getItem("lp-url") || ""),   // repairs a saved dashboard link

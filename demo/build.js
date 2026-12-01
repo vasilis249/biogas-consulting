@@ -19,8 +19,8 @@ replaceOnce(/<script src="https:\/\/cdn\.jsdelivr\.net\/npm\/@supabase\/supabase
 // lib/red3.js is a sibling of index.html in the repo but not of demo/index.html,
 // so inline it (the file stays the single source of truth for the unit tests).
 replaceOnce('<script src="lib/red3.js"></script>', `<script>\n${red3}\n</script>`, "red3 <script>");
-replaceOnce('const HARDCODED_URL = "";', 'const HARDCODED_URL = "demo://local";', "HARDCODED_URL");
-replaceOnce('const HARDCODED_KEY = "";', 'const HARDCODED_KEY = "demo-anon-key";', "HARDCODED_KEY");
+replaceOnce(/const HARDCODED_URL = "[^"]*";/, 'const HARDCODED_URL = "demo://local";', "HARDCODED_URL");
+replaceOnce(/const HARDCODED_KEY = "[^"]*";/, 'const HARDCODED_KEY = "demo-anon-key";', "HARDCODED_KEY");
 replaceOnce(/<title>[^<]*<\/title>/, "<title>BioGas — DEMO</title>", "<title>");
 replaceOnce("<body>", `<body>
 <div style="position:fixed;bottom:12px;right:12px;z-index:90;background:#b5663f;color:#fff;font:700 12px/1 -apple-system,Segoe UI,Roboto,sans-serif;padding:7px 11px;border-radius:999px;box-shadow:0 4px 14px rgba(0,0,0,.18)" title="Δεδομένα επίδειξης στη μνήμη — επαναφορά με refresh">DEMO · δεδομένα επίδειξης</div>`, "<body>");

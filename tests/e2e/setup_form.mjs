@@ -4,13 +4,19 @@
 import { chromium } from "playwright";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import path from "node:path";
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readFileSync, writeFileSync, mkdtempSync, symlinkSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
 import assert from "node:assert/strict";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 // The page loads supabase-js from the CDN. Where the CDN is unreachable (sandboxes), point
 // SUPABASE_JS_FILE at a local copy of the same version's dist/umd/supabase.js (npm pack @supabase/supabase-js@2.45.4).
 const localLib = process.env.SUPABASE_JS_FILE && existsSync(process.env.SUPABASE_JS_FILE) ? readFileSync(process.env.SUPABASE_JS_FILE) : null;
+// The setup form only shows when no project is built in: test a copy with the hardcoded config blanked.
+const work = mkdtempSync(path.join(tmpdir(), "setup-form-"));
+writeFileSync(path.join(work, "index.html"), readFileSync(path.join(root, "index.html"), "utf8")
+  .replace(/const HARDCODED_URL = "[^"]*";/, 'const HARDCODED_URL = "";').replace(/const HARDCODED_KEY = "[^"]*";/, 'const HARDCODED_KEY = "";'));
+symlinkSync(path.join(root, "lib"), path.join(work, "lib"));
 const browser = await chromium.launch();
 let failed = 0;
 const check = async (name, fn) => { try { await fn(); console.log("  ✔", name); } catch (e) { failed++; console.log("  ✘", name, "\n   ", e.message); } };
@@ -21,7 +27,7 @@ try {
     if (localLib && u.includes("/supabase-js@")) return r.fulfill({ body: localLib, contentType: "application/javascript" });
     return u.includes("cdn.jsdelivr.net") ? r.continue() : r.abort();
   });
-  await page.goto(pathToFileURL(path.join(root, "index.html")).href);
+  await page.goto(pathToFileURL(path.join(work, "index.html")).href);
   await page.waitForSelector("#setup:not(.hidden)", { timeout: 15000 });
   const hasLib = await page.evaluate(() => !!window.supabase);
   const ref = "abcdefghij0123456789";
@@ -66,6 +72,6 @@ try {
     const r = await save(ref.toUpperCase(), "sb_publishable_xxxxxxxx");
     assert.equal(r.stored, `https://${ref}.supabase.co`);
   });
-} finally { await browser.close(); }
+} finally { await browser.close(); rmSync(work, { recursive: true, force: true }); }
 console.log(failed ? `${failed} SETUP CHECK(S) FAILED` : "ALL SETUP FORM CHECKS PASSED");
 process.exit(failed ? 1 : 0);
