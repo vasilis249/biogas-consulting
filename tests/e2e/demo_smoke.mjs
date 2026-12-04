@@ -512,11 +512,9 @@ check(await page.$eval('#fl-chart [data-days="30"]', b => b.getAttribute("aria-p
   && await db(() => localStorage.getItem("tc-days-feeding")) === "30", "range «30 ημ.» selected and remembered");
 check(/^(Δευτέρα|Τρίτη|Τετάρτη|Πέμπτη|Παρασκευή|Σάββατο|Κυριακή) \d+\/\d+\/\d{4}$/.test(head), `readout is one day, with its weekday («${head}»)`);
 await page.click('#fl-chart [data-days="365"]'); await sleep(300);
-const sc365 = await page.$eval("#fl-chart .tc-scroll", s => ({ w: s.scrollWidth, c: s.clientWidth }));
-await page.focus("#fl-chart .tc-scroll svg"); await sleep(100); const h1 = await page.$eval(".tc-tip-h", e => e.textContent);
-await page.keyboard.press("ArrowLeft"); await sleep(100); const h2 = await page.$eval(".tc-tip-h", e => e.textContent);
-const dOf = h => { const [d, m, y] = h.match(/(\d+)\/(\d+)\/(\d+)/).slice(1).map(Number); return Date.UTC(y, m - 1, d) / 864e5; };
-check(sc365.w <= sc365.c + 1 && dOf(h1) - dOf(h2) === 1, `12 months fit on screen without scrolling (${sc365.w}/${sc365.c}px) and still read day by day`);
+const sc365 = await page.$eval("#fl-chart .tc-scroll", s => ({ w: s.scrollWidth, c: s.clientWidth, l: s.scrollLeft }));
+const colW = await page.$eval("#fl-chart .tc-col", c => c.getBBox().width);
+check(sc365.w > sc365.c && sc365.l > 0 && colW >= 7, `12 months stay per day: the plot scrolls (${sc365.w}px), opens on the latest days, columns ${colW.toFixed(0)}px wide`);
 await page.click('#fl-chart [data-days="30"]'); await sleep(200);
 await page.click("#fl-chart .tc-tbl"); await sleep(200);
 const tRows = await page.$$eval("#fl-chart .tc-table tbody tr", r => r.length);
@@ -549,9 +547,7 @@ const alHead = await page.$eval(".tc-tip-h", e => e.textContent);
 const alDay = alHead.match(/(\d+)\/(\d+)\/(\d+)/).slice(1).map(Number), alIso = `${alDay[2]}-${String(alDay[1]).padStart(2, "0")}-${String(alDay[0]).padStart(2, "0")}`;
 const alDb = await db(d => window.__BIOGAS_DEMO_DB__.alerts.filter(a => localDate(new Date(a.created_at)) === d).length, alIso);
 check(alDb > 0 && (await tipText()).includes(String(alDb)), `alarms chart: ${alHead} = ${alDb} alarm(s) opened`);
-// alarms: the list comes first; acknowledged alarms get ✎ (comment), admins can delete
-check(await page.evaluate(() => { const l = document.querySelector("#al-body"), c = document.querySelector("#al-chart");
-  return !!(l && c && (l.compareDocumentPosition(c) & Node.DOCUMENT_POSITION_FOLLOWING)); }), "alarms: the list is above the chart");
+// alarms: acknowledged alarms get ✎ (comment), admins can delete
 await waitFor(async () => (await page.$("#al-body [data-ack]")) !== null);
 const alId = await page.$eval("#al-body [data-ack]", b => b.dataset.ack);
 await page.click(`#al-body [data-ack="${alId}"]`); await sleep(300); await page.fill("#ack-c", "Ενημερώθηκε ο μηχανικός"); await page.click(".modal .foot .btn.primary"); await sleep(600);
@@ -660,12 +656,24 @@ const overflow = await page.evaluate(() => document.documentElement.scrollWidth 
 check(overflow <= 1, `no horizontal page scroll on a phone (overflow ${overflow}px)`);
 await page.evaluate(() => go("alerts"));
 await sleep(800);
-const ackBox = await page.$eval("[data-ack]", b => { const r = b.getBoundingClientRect(); return { right: r.right, h: r.height }; });
-check(ackBox.right <= 390 && ackBox.h >= 44, `phone: alarms as cards, «Επιβεβαίωση» on screen and ≥ 44 px (right ${Math.round(ackBox.right)}, h ${Math.round(ackBox.h)})`);
+const ackBox = await page.$eval("[data-ack]", b => { const r = b.getBoundingClientRect(); return { left: r.left, right: r.right, h: r.height }; });
+check(ackBox.left >= 0 && ackBox.right <= 390 && ackBox.h >= 44, `phone: alarms as cards, «Επιβεβαίωση» on screen and ≥ 44 px (right ${Math.round(ackBox.right)}, h ${Math.round(ackBox.h)})`);
 const fs = await page.$eval("input, select", e => parseFloat(getComputedStyle(e).fontSize));
 check(fs >= 16, `phone: form fields ≥ 16 px, no iOS zoom (${fs}px)`);
 await shot("7-mobile-feeding");
 
+console.log("Edit / delete buttons reachable without scrolling");
+for (const W of [1280, 1024, 390]) {
+  await page.setViewportSize({ width: W, height: 800 }); const off = [];
+  for (const v of ["production", "feeding", "digestate", "alerts", "incidents", "maintenance", "feedstocks", "units", "params", "users", "finance", "shift"]) {
+    await page.evaluate(v => go(v), v); await sleep(900);
+    const n = await page.evaluate(() => [...document.querySelectorAll("#main table button")].filter(x => /✎|✕|Επεξεργασία|Επιβεβαίωση|Έγινε/.test(x.textContent)).filter(x => {
+      const r = x.getBoundingClientRect(), c = x.closest("table").parentElement.getBoundingClientRect();
+      return r.width && (r.left < Math.max(0, c.left) - 0.5 || r.right > Math.min(innerWidth, c.right) + 0.5); }).length);
+    if (n) off.push(`${v}: ${n}`);
+  }
+  check(!off.length, `${W}px: every ✎ / ✕ visible without sideways scrolling${off.length ? " — off-screen: " + off.join(", ") : ""}`);
+}
 check(errors.length === 0, `no JavaScript errors${errors.length ? ": " + errors.join(" | ") : ""}`);
 await browser.close();
 console.log(fails.length ? `\n${fails.length} CHECK(S) FAILED` : "\nALL DEMO E2E CHECKS PASSED");

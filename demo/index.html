@@ -35,7 +35,7 @@
   .btn.sm{padding:6px 10px;font-size:13px}
   .btn.danger{color:var(--high);border-color:#ecc9c4}
   .row-act{display:inline-flex;gap:4px;align-items:center;justify-content:flex-end;flex-wrap:wrap}
-  #al-body td:first-child{white-space:nowrap;width:1%} #al-body td:last-child{width:1%;white-space:nowrap}
+  @media (min-width:641px){ #al-body td:first-child{white-space:nowrap;width:1%} #al-body td:last-child{width:1%;white-space:nowrap} }
   .al-msg .badge{margin-right:6px} .al-msg .small{margin-top:3px}
   .btn:disabled{opacity:.5;cursor:not-allowed}
   .field{display:flex;flex-direction:column;gap:5px;margin-bottom:14px}
@@ -96,6 +96,9 @@
   tr:last-child td{border-bottom:none}
   tbody tr{cursor:default}
   tbody tr.clickable:hover{background:var(--surface-2);cursor:pointer}
+  /* the ✎ / ✕ column stays at the right edge, so editing or deleting never needs sideways scrolling */
+  table th.act, table td.act{position:sticky;right:-1px;z-index:1;background:var(--surface);box-shadow:-12px 0 12px -12px rgba(16,24,20,.22),1px 0 0 var(--surface)}
+  tbody tr:hover td.act{background:#fafbf9} tbody tr.clickable:hover td.act{background:var(--surface-2)}
   .empty{padding:34px;text-align:center;color:var(--muted)}
 
   .badge{display:inline-flex;align-items:center;gap:5px;padding:2px 9px;border-radius:999px;font-size:12px;font-weight:700}
@@ -197,7 +200,7 @@
   .tc-sw{display:inline-block;width:10px;height:10px;border-radius:3px}
   .tc-sw.line{width:14px;height:2px;border-radius:2px} .tc-sw.dot{border-radius:50%} .tc-sw.band{width:14px;height:10px;border-radius:2px}
   .tc-wrap{position:relative;padding:6px 14px 0}
-  .tc-plot{min-height:60px} .tc-plot svg{display:block;touch-action:pan-y}
+  .tc-plot{min-height:60px} .tc-plot svg{display:block;touch-action:pan-x pan-y}
   .tc-row{display:flex;align-items:flex-start}
   .tc-yaxis{flex:none}
   .tc-scroll{flex:1;min-width:0;overflow-x:hidden}
@@ -332,6 +335,7 @@
     table.rt td{display:flex;justify-content:space-between;gap:12px;align-items:flex-start;padding:6px 0;border:0;white-space:normal;text-align:right}
     table.rt td::before{content:attr(data-label);color:var(--muted);font-size:12.5px;font-weight:600;text-align:left;flex:0 0 40%}
     table.rt td[data-label=""]::before{content:none} table.rt td[data-label=""]{justify-content:flex-end}
+    table.rt td.act{position:static;box-shadow:none;background:transparent}
     table.rt td:has(.cell-wrap){flex-direction:column;gap:2px;text-align:left}
     table.rt td .cell-wrap{min-width:0;max-width:none;text-align:left}
     table.rt td:first-child{font-weight:700}
@@ -1902,9 +1906,9 @@ function tcDraw(host, M, pref, cfg){
     if(pref.table) tcTableLanes(tbl, lanes);
     return;
   }
-  // ---- stack / lines: always one value per day, always the whole range on screen ----------
-  // Every day gets avail/n px — no sideways scrolling. Columns thin out for long ranges; below 4 px a day
-  // the stacked columns become a stacked area (still one vertex per day, and the readout is per day).
+  // ---- stack / lines: always one value per day -------------------------------------
+  // A day never gets narrower than MIN_DAY px; when the range does not fit, the plot scrolls sideways
+  // (opening on the latest days) while the y axis stays put.
   const series=(M.series||[]).map((s,i)=>({...s, color:s.color||TC_COLORS[i%TC_COLORS.length], pts:s.points.map(([d,v])=>[tcDay(d),+v]).filter(([d,v])=>d>=from&&d<=today&&isFinite(v)).sort((a,b)=>a[0]-b[0])}));
   const any=series.some(s=>s.pts.length);
   if(!any){ plot.innerHTML=`<div class="empty">${esc(M.empty||"Καμία καταχώρηση σε αυτό το διάστημα.")}</div>`; if(series.length>1) tcLegend(legend, series, M.kind==="lines"?"line":"rect"); return; }
@@ -1917,8 +1921,8 @@ function tcDraw(host, M, pref, cfg){
   if(M.band){ if(M.band.min!=null){ lo=Math.min(lo,M.band.min); hi=Math.max(hi,M.band.min); } if(M.band.max!=null){ hi=Math.max(hi,M.band.max); lo=Math.min(lo,M.band.max); } }
   const sc=tcScale(lo,hi,M.kind==="stack"||M.zero);
   const padL=Math.max(34, Math.max(...sc.ticks.map(t=>tcTick(t).length))*7+10);
-  const OX=12, avail=W-padL-padR-OX;                                  // OX: room for the first date label
-  const dayW=avail/n, pw=dayW*n, scrolls=false;
+  const OX=12, avail=W-padL-padR-OX, MIN_DAY=10;                      // OX: room for the first date label
+  const dayW=MIN_DAY*n<=avail*1.08 ? avail/n : MIN_DAY, pw=dayW*n, scrolls=pw>avail+1;   // a few px short: fit rather than scroll
   const x=d=>OX+(d-from)*dayW, y=v=>padT+plotH-(v-sc.lo)/(sc.hi-sc.lo)*plotH;
   // fixed y axis
   const ax=tcSVG("svg",{width:padL,height:H,class:"tc-yaxis","aria-hidden":"true"});
@@ -1931,37 +1935,25 @@ function tcDraw(host, M, pref, cfg){
     svg.appendChild(tcSVG("rect",{x:OX,y:y1,width:pw,height:Math.max(1,y2-y1),fill:"#1f7a4f","fill-opacity":0.1}));
   }
   sc.ticks.forEach(t=>svg.appendChild(tcSVG("line",{x1:0,x2:OX+pw,y1:y(t),y2:y(t),class:t===0||t===sc.lo?"tc-base":"tc-grid"})));
-  // x axis: a small tick under every day (when there is room), a date label every k days so labels never
-  // touch — or, for long ranges, the month name on the 1st
-  const k=[1,2,3,7,14].find(v=>v*dayW>=40)||0, y0=padT+plotH;
+  // x axis: a small tick under every day, a date label every k days (k so labels never touch), month on the 1st
+  const k=[1,2,3,7,14].find(v=>v*dayW>=40)||30, y0=padT+plotH;
   for(let d=from; d<=today; d++){
     const cx=x(d)+dayW/2, dt=tcDate(d), wk=dt.getUTCDay(), weekend=wk===0||wk===6;
     if(dayW>=6) svg.appendChild(tcSVG("line",{x1:cx,x2:cx,y1:y0,y2:y0+(weekend?3:4),class:"tc-base"}));
-    if(!k){ if(dt.getUTCDate()===1 && (dt.getUTCMonth()%(dayW*30<34?2:1)===0)){ const t=tcSVG("text",{x:x(d),y:y0+16,"text-anchor":"start",class:"tc-tick"});
-        t.textContent=TC_MON[dt.getUTCMonth()]+(dt.getUTCMonth()===0?" "+String(dt.getUTCFullYear()).slice(2):""); svg.appendChild(t);
-        svg.appendChild(tcSVG("line",{x1:x(d),x2:x(d),y1:y0,y2:y0+5,class:"tc-base"})); } continue; }
     if((today-d)%k===0){
       const t=tcSVG("text",{x:cx,y:y0+16,"text-anchor":"middle",class:"tc-tick"}); t.textContent=tcDM(d); svg.appendChild(t);
       if(k<=3 && dayW>=24){ const w=tcSVG("text",{x:cx,y:y0+29,"text-anchor":"middle",class:"tc-tick tc-wd"}); w.textContent=["Κυ","Δε","Τρ","Τε","Πε","Πα","Σα"][wk]; svg.appendChild(w); }
     }
   }
-  if(M.kind==="stack" && dayW<4){
-    // stacked area, one vertex per day; layers separated by a 1 px surface line
-    let below=new Array(n).fill(0);
-    series.forEach((s,si)=>{ const top=below.map((b,i)=>b+(byDay[si].get(from+i)||0));
-      if(top.every((v,i)=>v===below[i])) return;
-      const up=top.map((v,i)=>`${(x(from+i)+dayW/2).toFixed(1)},${y(v).toFixed(1)}`), down=below.map((v,i)=>`${(x(from+i)+dayW/2).toFixed(1)},${y(v).toFixed(1)}`).reverse();
-      svg.appendChild(tcSVG("path",{d:`M${up.join(" L")} L${down.join(" L")} Z`, fill:s.color, "fill-opacity":0.75, stroke:"var(--surface)", "stroke-width":1, "stroke-linejoin":"round", class:"tc-col tc-area"}));
-      below=top; });
-  } else if(M.kind==="stack"){
-    const bw=dayW>=8 ? Math.min(24, dayW-3) : Math.max(1.5, dayW-1);    // ≥ 1 px air between days
+  if(M.kind==="stack"){
+    const bw=Math.min(24, Math.max(3, dayW-3));
     for(let d=from; d<=today; d++){
       const parts=byDay.map((m,si)=>[m.get(d)||0,si]).filter(([v])=>v>0); if(!parts.length) continue;
-      let base=y(0); const x1=x(d)+(dayW-bw)/2, gap=bw>=6?2:1;
+      let base=y(0); const x1=x(d)+(dayW-bw)/2;
       parts.forEach(([v,si],i)=>{
-        const h=v/(sc.hi-sc.lo)*plotH, top=base-h, hh=Math.max(0,h-(i?gap:0)), last=i===parts.length-1;   // surface gap between segments
+        const h=v/(sc.hi-sc.lo)*plotH, top=base-h, hh=Math.max(0,h-(i?2:0)), last=i===parts.length-1;   // 2 px surface gap between segments
         if(hh>0.3){ const rr=last?Math.min(4,hh,bw/2):0;
-          const p=rr&&bw>=6?`M${x1},${top+hh} L${x1},${top+rr} Q${x1},${top} ${x1+rr},${top} L${x1+bw-rr},${top} Q${x1+bw},${top} ${x1+bw},${top+rr} L${x1+bw},${top+hh} Z`:`M${x1},${top} h${bw} v${hh} h${-bw} Z`;
+          const p=rr?`M${x1},${top+hh} L${x1},${top+rr} Q${x1},${top} ${x1+rr},${top} L${x1+bw-rr},${top} Q${x1+bw},${top} ${x1+bw},${top+rr} L${x1+bw},${top+hh} Z`:`M${x1},${top} h${bw} v${hh} h${-bw} Z`;
           svg.appendChild(tcSVG("path",{d:p, fill:series[si].color, class:"tc-col"})); }
         base=top; });
     }
@@ -2013,7 +2005,7 @@ function tcDraw(host, M, pref, cfg){
   const legItems=series.filter(s=>s.points.length).map(s=>({name:s.name,color:s.color}));
   if(M.band) legItems.push({name:M.band.label||"Ιδανικό εύρος", color:"rgba(31,122,79,.18)", band:true});
   if(legItems.length>1 || M.band) tcLegend(legend, legItems, M.kind==="lines"?"line":"rect");
-  if(n>31) note.textContent=(M.note?M.note+" · ":"")+"Μία τιμή ανά ημέρα — πέρνα το δάχτυλο ή το ποντίκι πάνω από το διάγραμμα για κάθε ημέρα.";
+  if(scrolls) note.textContent=(M.note?M.note+" · ":"")+(M.kind==="stack"?"Μία στήλη = μία ημέρα":"Μία τιμή ανά ημέρα")+" · σύρε το διάγραμμα προς τα αριστερά για παλαιότερες ημέρες.";
   if(pref.table) tcTableSeries(tbl, series, M, from, today, fmt);
 }
 function tcAxisX(svg, from, n, x, y0, pw, padL, base){
@@ -4045,8 +4037,8 @@ async function renderAlerts(){
       <div style="display:flex;gap:6px"><button class="btn sm ${AF==="open"?"primary":""}" data-af="open">Ενεργές</button>
         <button class="btn sm ${AF==="all"?"primary":""}" data-af="all">Ιστορικό</button></div></div>
     <div class="stats" id="al-stats"></div>
-    <div class="panel" style="margin-bottom:16px"><div class="body" id="al-body"><div class="empty">Φόρτωση…</div></div></div>
     <div id="al-chart"></div>
+    <div class="panel" style="margin-bottom:16px"><div class="body" id="al-body"><div class="empty">Φόρτωση…</div></div></div>
     ${isAdmin()?`<div class="panel"><h3>📧 Παραλήπτες email</h3><div class="body" id="al-recips"></div></div>`:""}`;
   $$("[data-af]").forEach(b=>b.onclick=()=>{ state.alertFilter=b.dataset.af; renderAlerts(); });
   chartAlerts($("#al-chart"));
@@ -5023,9 +5015,10 @@ function exportRed3Xlsx(){
 
 /* ============================ helpers: table builder ============================ */
 function table(headers, rows, rowClicks){
-  const thead=`<thead><tr>${headers.map(h=>`<th>${h}</th>`).join("")}</tr></thead>`;
+  const thead=`<thead><tr>${headers.map((h,j)=>`<th${j===headers.length-1&&headers.length>1&&String(h).trim()===""?' class="act"':""}>${h}</th>`).join("")}</tr></thead>`;
   const lbl=headers.map(h=>esc(String(h).replace(/<[^>]*>/g,"").trim()));   // data-label → card view on phones
-  const tbody=`<tbody>${rows.map((r,i)=>`<tr${rowClicks&&rowClicks[i]?' class="clickable" data-ri="'+i+'"':''}>${r.map((c,j)=>`<td data-label="${lbl[j]||""}">${c}</td>`).join("")}</tr>`).join("")}</tbody>`;
+  const actCol=headers.length>1 && String(headers[headers.length-1]).trim()==="" ? headers.length-1 : -1;   // ✎ / ✕ column
+  const tbody=`<tbody>${rows.map((r,i)=>`<tr${rowClicks&&rowClicks[i]?' class="clickable" data-ri="'+i+'"':''}>${r.map((c,j)=>`<td data-label="${lbl[j]||""}"${j===actCol?' class="act"':""}>${c}</td>`).join("")}</tr>`).join("")}</tbody>`;
   const html=`<table class="rt">${thead}${tbody}</table>`;
   // defer binding of row clicks
   setTimeout(()=>{ if(rowClicks) $$("tr[data-ri]").forEach(tr=>{const f=rowClicks[+tr.dataset.ri]; if(f) tr.onclick=f;}); },0);
