@@ -488,6 +488,7 @@ const tc = sel => page.$eval(sel, e => ({ marks: e.querySelectorAll(".tc-col, .t
   legend: [...e.querySelectorAll(".tc-key")].map(k => k.textContent), empty: (e.querySelector(".tc-plot .empty") || {}).textContent || "",
   label: (e.querySelector(".tc-plot svg") || { getAttribute: () => "" }).getAttribute("aria-label") || "" }));
 const tipText = () => page.$eval(".tc-tip", t => t.classList.contains("hidden") ? "" : t.textContent);
+const count = t => db(t => window.__BIOGAS_DEMO_DB__[t].length, t);
 const views = { feeding: "#fl-chart", production: "#pr-chart", bulk: "#lab-chart", digestate: "#dg-chart", alerts: "#al-chart",
   shift: "#sh-chart", incidents: "#inc-chart", maintenance: "#mt-chart" };
 for (const [v, sel] of Object.entries(views)) {
@@ -511,9 +512,11 @@ check(await page.$eval('#fl-chart [data-days="30"]', b => b.getAttribute("aria-p
   && await db(() => localStorage.getItem("tc-days-feeding")) === "30", "range «30 ημ.» selected and remembered");
 check(/^(Δευτέρα|Τρίτη|Τετάρτη|Πέμπτη|Παρασκευή|Σάββατο|Κυριακή) \d+\/\d+\/\d{4}$/.test(head), `readout is one day, with its weekday («${head}»)`);
 await page.click('#fl-chart [data-days="365"]'); await sleep(300);
-const sc365 = await page.$eval("#fl-chart .tc-scroll", s => ({ w: s.scrollWidth, c: s.clientWidth, l: s.scrollLeft }));
-const colW = await page.$eval("#fl-chart .tc-col", c => c.getBBox().width);
-check(sc365.w > sc365.c && sc365.l > 0 && colW >= 7, `12 months stay per day: the plot scrolls (${sc365.w}px), opens on the latest days, columns ${colW.toFixed(0)}px wide`);
+const sc365 = await page.$eval("#fl-chart .tc-scroll", s => ({ w: s.scrollWidth, c: s.clientWidth }));
+await page.focus("#fl-chart .tc-scroll svg"); await sleep(100); const h1 = await page.$eval(".tc-tip-h", e => e.textContent);
+await page.keyboard.press("ArrowLeft"); await sleep(100); const h2 = await page.$eval(".tc-tip-h", e => e.textContent);
+const dOf = h => { const [d, m, y] = h.match(/(\d+)\/(\d+)\/(\d+)/).slice(1).map(Number); return Date.UTC(y, m - 1, d) / 864e5; };
+check(sc365.w <= sc365.c + 1 && dOf(h1) - dOf(h2) === 1, `12 months fit on screen without scrolling (${sc365.w}/${sc365.c}px) and still read day by day`);
 await page.click('#fl-chart [data-days="30"]'); await sleep(200);
 await page.click("#fl-chart .tc-tbl"); await sleep(200);
 const tRows = await page.$$eval("#fl-chart .tc-table tbody tr", r => r.length);
@@ -546,6 +549,19 @@ const alHead = await page.$eval(".tc-tip-h", e => e.textContent);
 const alDay = alHead.match(/(\d+)\/(\d+)\/(\d+)/).slice(1).map(Number), alIso = `${alDay[2]}-${String(alDay[1]).padStart(2, "0")}-${String(alDay[0]).padStart(2, "0")}`;
 const alDb = await db(d => window.__BIOGAS_DEMO_DB__.alerts.filter(a => localDate(new Date(a.created_at)) === d).length, alIso);
 check(alDb > 0 && (await tipText()).includes(String(alDb)), `alarms chart: ${alHead} = ${alDb} alarm(s) opened`);
+// alarms: the list comes first; acknowledged alarms get ✎ (comment), admins can delete
+check(await page.evaluate(() => { const l = document.querySelector("#al-body"), c = document.querySelector("#al-chart");
+  return !!(l && c && (l.compareDocumentPosition(c) & Node.DOCUMENT_POSITION_FOLLOWING)); }), "alarms: the list is above the chart");
+await waitFor(async () => (await page.$("#al-body [data-ack]")) !== null);
+const alId = await page.$eval("#al-body [data-ack]", b => b.dataset.ack);
+await page.click(`#al-body [data-ack="${alId}"]`); await sleep(300); await page.fill("#ack-c", "Ενημερώθηκε ο μηχανικός"); await page.click(".modal .foot .btn.primary"); await sleep(600);
+await waitFor(async () => (await page.$(`#al-body [data-al-edit="${alId}"]`)) !== null);
+await page.click(`#al-body [data-al-edit="${alId}"]`); await sleep(300);
+check(await page.inputValue("#ack-c") === "Ενημερώθηκε ο μηχανικός", "alarm comment opens for editing with the saved text");
+await page.fill("#ack-c", "Ενημερώθηκε ο μηχανικός — νέο δείγμα 08:00"); await page.click(".modal .foot .btn.primary"); await sleep(600);
+check(await db(id => window.__BIOGAS_DEMO_DB__.alerts.find(a => a.id === id).ack_comment, alId) === "Ενημερώθηκε ο μηχανικός — νέο δείγμα 08:00", "alarm comment edited");
+const nAl = await count("alerts"); await page.click(`#al-body [data-al-del="${alId}"]`); await sleep(600);
+check(await count("alerts") === nAl - 1 && dialogs.some(d => /θα ξανανοίξει/.test(d)), "alarm deleted (the confirmation warns an active one reopens if the cause remains)");
 // shift: a new task appears as its own lane
 await go("shift"); await waitFor(async () => (await page.$("#sh-chart .tc-mark")) !== null);
 await sleep(1600);                                         // past the «just mounted» guard
@@ -558,7 +574,6 @@ check(await page.$$eval("#mt-chart .tc-lane", l => l.length) === plans, `mainten
 
 console.log("Edit & delete on every entry");
 const T0 = () => db(() => window.__BIOGAS_DEMO_DB__);
-const count = t => db(t => window.__BIOGAS_DEMO_DB__[t].length, t);
 const saveModal = async () => { await page.click(".modal .foot .btn.primary"); await sleep(500); };
 // shift hand-over
 await go("shift"); await waitFor(async () => (await page.$("#sh-log [data-sl-edit]")) !== null);
