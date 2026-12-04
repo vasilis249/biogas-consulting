@@ -497,9 +497,9 @@ for (const [v, sel] of Object.entries(views)) {
 }
 // feeding: the tooltip of the latest day equals the logged tonnes of that day (keyboard focus = same readout as hover)
 await go("feeding"); await waitFor(async () => (await page.$("#fl-chart .tc-col")) !== null);
-await page.focus("#fl-chart .tc-plot svg"); await sleep(150);
+await page.focus("#fl-chart .tc-scroll svg"); await sleep(150);
 const head = await page.$eval(".tc-tip-h", e => e.textContent);
-const [dd, mm, yy] = head.split("/").map(Number), dayIso = `${yy}-${String(mm).padStart(2, "0")}-${String(dd).padStart(2, "0")}`;
+const [dd, mm, yy] = head.match(/(\d+)\/(\d+)\/(\d+)/).slice(1).map(Number), dayIso = `${yy}-${String(mm).padStart(2, "0")}-${String(dd).padStart(2, "0")}`;
 const dbT = await db(d => window.__BIOGAS_DEMO_DB__.feeding.filter(f => f.feed_date === d).reduce((s, f) => s + Number(f.mass_t), 0), dayIso);
 const tipT = parseFloat((await page.$eval(".tc-tip-r.tot b", e => e.textContent)).replace(/\./g, "").replace(",", "."));
 check(Math.abs(tipT - dbT) < 0.2, `feeding tooltip total = logged tonnes of ${head} (${tipT} vs ${dbT.toFixed(1)} t)`);
@@ -509,6 +509,12 @@ check((await page.$eval(".tc-tip-h", e => e.textContent)) !== head, "← moves t
 await page.click('#fl-chart [data-days="30"]'); await sleep(200);
 check(await page.$eval('#fl-chart [data-days="30"]', b => b.getAttribute("aria-pressed")) === "true"
   && await db(() => localStorage.getItem("tc-days-feeding")) === "30", "range «30 ημ.» selected and remembered");
+check(/^(Δευτέρα|Τρίτη|Τετάρτη|Πέμπτη|Παρασκευή|Σάββατο|Κυριακή) \d+\/\d+\/\d{4}$/.test(head), `readout is one day, with its weekday («${head}»)`);
+await page.click('#fl-chart [data-days="365"]'); await sleep(300);
+const sc365 = await page.$eval("#fl-chart .tc-scroll", s => ({ w: s.scrollWidth, c: s.clientWidth, l: s.scrollLeft }));
+const colW = await page.$eval("#fl-chart .tc-col", c => c.getBBox().width);
+check(sc365.w > sc365.c && sc365.l > 0 && colW >= 7, `12 months stay per day: the plot scrolls (${sc365.w}px), opens on the latest days, columns ${colW.toFixed(0)}px wide`);
+await page.click('#fl-chart [data-days="30"]'); await sleep(200);
 await page.click("#fl-chart .tc-tbl"); await sleep(200);
 const tRows = await page.$$eval("#fl-chart .tc-table tbody tr", r => r.length);
 check(tRows > 0 && (await page.$eval("#fl-chart .tc-table th", t => t.textContent)) === "Ημ/νία", `table view lists the days (${tRows} rows)`);
@@ -531,13 +537,13 @@ check((await tc("#pr-chart")).legend.some(l => /≥ 20 h/.test(l)), "CHP hours s
 await go("bulk"); await waitFor(async () => (await page.$("#lab-chart .tc-plot svg")) !== null, 4000);
 check(/FOS\/TAC/.test(await page.$eval('#lab-chart [data-metric].on', b => b.textContent)), "lab chart opens on FOS/TAC");
 check((await tc("#lab-chart")).legend.includes("Ιδανικό εύρος"), "lab chart shows the ideal range band");
-await page.focus("#lab-chart .tc-plot svg"); await page.keyboard.press("ArrowLeft"); await sleep(150);
+await page.focus("#lab-chart .tc-scroll svg"); await page.keyboard.press("ArrowLeft"); await sleep(150);
 check(!/Χωρίς καταχώρηση/.test(await tipText()) && /Χωνευτής/.test(await tipText()), "lab readout jumps between sampled days");
 // alerts: today's column = alarms opened today
 await go("alerts"); await waitFor(async () => (await page.$("#al-chart .tc-col")) !== null);
-await page.focus("#al-chart .tc-plot svg"); await sleep(150);
+await page.focus("#al-chart .tc-scroll svg"); await sleep(150);
 const alHead = await page.$eval(".tc-tip-h", e => e.textContent);
-const alDay = alHead.split("/").map(Number), alIso = `${alDay[2]}-${String(alDay[1]).padStart(2, "0")}-${String(alDay[0]).padStart(2, "0")}`;
+const alDay = alHead.match(/(\d+)\/(\d+)\/(\d+)/).slice(1).map(Number), alIso = `${alDay[2]}-${String(alDay[1]).padStart(2, "0")}-${String(alDay[0]).padStart(2, "0")}`;
 const alDb = await db(d => window.__BIOGAS_DEMO_DB__.alerts.filter(a => localDate(new Date(a.created_at)) === d).length, alIso);
 check(alDb > 0 && (await tipText()).includes(String(alDb)), `alarms chart: ${alHead} = ${alDb} alarm(s) opened`);
 // shift: a new task appears as its own lane
