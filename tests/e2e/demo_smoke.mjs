@@ -483,6 +483,73 @@ await go("dashboard");
 await waitFor(async () => (await page.$$("#dash-scene a.tank")).length === 3);
 check((await page.$$("#dash-scene a.tank")).length === 3, "the view now shows 3 tanks (2 + 1)");
 
+console.log("Time charts — every log on a time axis");
+const tc = sel => page.$eval(sel, e => ({ marks: e.querySelectorAll(".tc-col, .tc-plot path[stroke], .tc-plot circle, .tc-mark").length,
+  legend: [...e.querySelectorAll(".tc-key")].map(k => k.textContent), empty: (e.querySelector(".tc-plot .empty") || {}).textContent || "",
+  label: (e.querySelector(".tc-plot svg") || { getAttribute: () => "" }).getAttribute("aria-label") || "" }));
+const tipText = () => page.$eval(".tc-tip", t => t.classList.contains("hidden") ? "" : t.textContent);
+const views = { feeding: "#fl-chart", production: "#pr-chart", bulk: "#lab-chart", digestate: "#dg-chart", alerts: "#al-chart",
+  shift: "#sh-chart", incidents: "#inc-chart", maintenance: "#mt-chart" };
+for (const [v, sel] of Object.entries(views)) {
+  await go(v); await waitFor(async () => (await page.$(`${sel} .tc-plot svg, ${sel} .tc-plot .empty`)) !== null, 4000);
+  const c = await tc(sel);
+  check(c.marks > 0 && !c.empty, `${v}: time chart drawn (${c.marks} marks)`);
+}
+// feeding: the tooltip of the latest day equals the logged tonnes of that day (keyboard focus = same readout as hover)
+await go("feeding"); await waitFor(async () => (await page.$("#fl-chart .tc-col")) !== null);
+await page.focus("#fl-chart .tc-plot svg"); await sleep(150);
+const head = await page.$eval(".tc-tip-h", e => e.textContent);
+const [dd, mm, yy] = head.split("/").map(Number), dayIso = `${yy}-${String(mm).padStart(2, "0")}-${String(dd).padStart(2, "0")}`;
+const dbT = await db(d => window.__BIOGAS_DEMO_DB__.feeding.filter(f => f.feed_date === d).reduce((s, f) => s + Number(f.mass_t), 0), dayIso);
+const tipT = parseFloat((await page.$eval(".tc-tip-r.tot b", e => e.textContent)).replace(/\./g, "").replace(",", "."));
+check(Math.abs(tipT - dbT) < 0.2, `feeding tooltip total = logged tonnes of ${head} (${tipT} vs ${dbT.toFixed(1)} t)`);
+check((await tc("#fl-chart")).legend.length >= 2, "feeding: legend names every substrate (identity is never colour-only)");
+await page.keyboard.press("ArrowLeft"); await sleep(100);
+check((await page.$eval(".tc-tip-h", e => e.textContent)) !== head, "← moves the readout to the previous day");
+await page.click('#fl-chart [data-days="30"]'); await sleep(200);
+check(await page.$eval('#fl-chart [data-days="30"]', b => b.getAttribute("aria-pressed")) === "true"
+  && await db(() => localStorage.getItem("tc-days-feeding")) === "30", "range «30 ημ.» selected and remembered");
+await page.click("#fl-chart .tc-tbl"); await sleep(200);
+const tRows = await page.$$eval("#fl-chart .tc-table tbody tr", r => r.length);
+check(tRows > 0 && (await page.$eval("#fl-chart .tc-table th", t => t.textContent)) === "Ημ/νία", `table view lists the days (${tRows} rows)`);
+await page.click("#fl-chart .tc-tbl");
+const tabs = await page.$$eval("#fl-chart [data-metric]", t => t.map(x => x.textContent));
+await page.click('#fl-chart [data-metric="un1"]'); await sleep(300);
+const leg1 = (await tc("#fl-chart")).legend;
+check(tabs.includes("Χωνευτής 1") && leg1.length >= 1, `per-digester tab (${leg1.length} substrates on Χωνευτής 1)`);
+const colOf = async name => page.$$eval("#fl-chart .tc-key", (k, n) => { const x = k.find(e => e.textContent === n); return x && x.querySelector("i").style.background; }, name);
+const c1 = await colOf(leg1[0]); await page.click('#fl-chart [data-metric=""]'); await sleep(300);
+check(c1 && c1 === await colOf(leg1[0]), "a substrate keeps its colour when the tab changes");
+// production: metric tabs → lines for CH₄ %
+await go("production"); await waitFor(async () => (await page.$("#pr-chart .tc-col")) !== null);
+await page.click('#pr-chart [data-metric="ch4_pct"]'); await sleep(300);
+const ch4 = await tc("#pr-chart");
+check(await page.$$eval("#pr-chart .tc-plot path[stroke]", p => p.length) === 2 && ch4.legend.join() === "Χωνευτής 1,Χωνευτής 2", "production: CH₄ % as one line per digester");
+await page.click('#pr-chart [data-metric="chp_hours"]'); await sleep(300);
+check((await tc("#pr-chart")).legend.some(l => /≥ 20 h/.test(l)), "CHP hours show the alarm limit (≥ 20 h) as the green band");
+// lab: FOS/TAC by default, band from the parameter, readout snaps to a sampled day
+await go("bulk"); await waitFor(async () => (await page.$("#lab-chart .tc-plot svg")) !== null, 4000);
+check(/FOS\/TAC/.test(await page.$eval('#lab-chart [data-metric].on', b => b.textContent)), "lab chart opens on FOS/TAC");
+check((await tc("#lab-chart")).legend.includes("Ιδανικό εύρος"), "lab chart shows the ideal range band");
+await page.focus("#lab-chart .tc-plot svg"); await page.keyboard.press("ArrowLeft"); await sleep(150);
+check(!/Χωρίς καταχώρηση/.test(await tipText()) && /Χωνευτής/.test(await tipText()), "lab readout jumps between sampled days");
+// alerts: today's column = alarms opened today
+await go("alerts"); await waitFor(async () => (await page.$("#al-chart .tc-col")) !== null);
+await page.focus("#al-chart .tc-plot svg"); await sleep(150);
+const alHead = await page.$eval(".tc-tip-h", e => e.textContent);
+const alDay = alHead.split("/").map(Number), alIso = `${alDay[2]}-${String(alDay[1]).padStart(2, "0")}-${String(alDay[0]).padStart(2, "0")}`;
+const alDb = await db(d => window.__BIOGAS_DEMO_DB__.alerts.filter(a => localDate(new Date(a.created_at)) === d).length, alIso);
+check(alDb > 0 && (await tipText()).includes(String(alDb)), `alarms chart: ${alHead} = ${alDb} alarm(s) opened`);
+// shift: a new task appears as its own lane
+await go("shift"); await waitFor(async () => (await page.$("#sh-chart .tc-mark")) !== null);
+await sleep(1600);                                         // past the «just mounted» guard
+await page.fill("#tk-title", "Έλεγχος αναδευτήρα Χ1 (γράφημα)"); await page.click("#tk-add");
+await waitFor(async () => /αναδευτήρα Χ1/.test(await page.$eval("#sh-chart", e => e.textContent)), 4000);
+check(/αναδευτήρα Χ1/.test(await page.$eval("#sh-chart", e => e.textContent)), "shift: a new task shows up in the timeline");
+await go("maintenance"); await waitFor(async () => (await page.$("#mt-chart .tc-plot svg")) !== null);
+const plans = await db(() => window.__BIOGAS_DEMO_DB__.maintenance_plans.length);
+check(await page.$$eval("#mt-chart .tc-lane", l => l.length) === plans, `maintenance: one lane per task (${plans})`);
+
 console.log("English & mobile");
 await page.evaluate(() => localStorage.setItem("lp-lang", "en"));
 await page.reload({ waitUntil: "load" });

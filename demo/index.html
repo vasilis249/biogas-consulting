@@ -174,6 +174,52 @@
   .uc-lab td.num{font-weight:700;white-space:nowrap;padding-right:8px}
   .uc-lab td:last-child{text-align:right;width:124px}
   .spark{display:inline-block;vertical-align:middle;overflow:visible}
+  /* time charts */
+  .tc-panel{margin-bottom:16px}
+  .tc-head{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:flex-start;justify-content:space-between;padding:14px 18px 4px}
+  .tc-panel .tc-title{border:0;padding:0;margin:0;font-size:15px}
+  .tc-sub{font-size:13px;color:var(--muted);margin-top:2px}
+  .tc-ctrl{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+  .tc-seg{display:inline-flex;border:1px solid var(--border);border-radius:999px;padding:2px;background:var(--surface-2)}
+  .tc-seg button,.tc-tbl,.tc-tabs button{font:inherit;font-size:13px;border:0;background:transparent;color:var(--muted);padding:5px 11px;border-radius:999px;cursor:pointer;min-height:30px}
+  .tc-seg button.on{background:var(--surface);color:var(--ink);font-weight:600;box-shadow:0 1px 2px rgba(16,24,20,.12)}
+  .tc-tbl{border:1px solid var(--border)} .tc-tbl.on{background:var(--primary-soft);color:var(--primary);border-color:transparent;font-weight:600}
+  .tc-tabs{display:flex;gap:4px;padding:6px 14px 0;overflow-x:auto;scrollbar-width:thin}
+  .tc-tabs button{white-space:nowrap;border-radius:8px}
+  .tc-tabs button.on{background:var(--primary-soft);color:var(--primary);font-weight:600}
+  .tc-seg button:focus-visible,.tc-tbl:focus-visible,.tc-tabs button:focus-visible,.tc-plot svg:focus-visible,.tc-mark:focus-visible{outline:2px solid var(--primary);outline-offset:2px}
+  .tc-legend{display:flex;flex-wrap:wrap;gap:4px 14px;padding:8px 18px 0;font-size:13px;color:var(--muted)}
+  .tc-legend:empty{display:none}
+  .tc-key{display:inline-flex;align-items:center;gap:6px}
+  .tc-sw{display:inline-block;width:10px;height:10px;border-radius:3px}
+  .tc-sw.line{width:14px;height:2px;border-radius:2px} .tc-sw.dot{border-radius:50%} .tc-sw.band{width:14px;height:10px;border-radius:2px}
+  .tc-wrap{position:relative;padding:6px 14px 0}
+  .tc-plot{min-height:60px} .tc-plot svg{display:block;max-width:100%;touch-action:pan-y}
+  .tc-plot .empty{padding:28px 6px}
+  .tc-busy .tc-plot{opacity:.5;transition:opacity .2s}
+  .tc-grid{stroke:#e7e7e7;stroke-width:1} .tc-base{stroke:#c2c2c2;stroke-width:1}
+  .tc-tick{font-size:11.5px;fill:var(--muted);font-variant-numeric:tabular-nums}
+  .tc-lane{font-size:12.5px;fill:var(--ink)} .tc-lane-sub{font-size:11.5px;fill:var(--muted)}
+  .tc-hair{stroke:var(--ink);stroke-opacity:.35;stroke-width:1}
+  .tc-col{transition:opacity .15s}
+  .tc-mark{cursor:default;outline:none}
+  .tc-tip{position:absolute;z-index:5;pointer-events:none;background:var(--surface);border:1px solid var(--border);border-radius:10px;
+    box-shadow:0 6px 18px rgba(16,24,20,.12);padding:8px 10px;font-size:13px;min-width:140px;max-width:300px}
+  .tc-tip-h{font-weight:600;color:var(--ink);margin-bottom:4px}
+  .tc-tip-r{display:grid;grid-template-columns:minmax(54px,auto) 1fr;column-gap:10px;align-items:baseline;line-height:1.45;padding:1px 0}
+  .tc-tip-r b{font-variant-numeric:tabular-nums;color:var(--ink);text-align:right;white-space:nowrap}
+  .tc-tip-r b:empty{display:none} .tc-tip-r b:empty+span{grid-column:1/-1}
+  .tc-tip-r span{color:var(--muted);display:flex;align-items:baseline;gap:6px;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .tc-tip-r span>i{flex:none} .tc-tip-r u{text-decoration:none;overflow:hidden;text-overflow:ellipsis;min-width:0}
+  .tc-tip-r i{display:inline-block;flex:0 0 12px;width:12px;height:2px;border-radius:2px;transform:translateY(-3px)}
+  .tc-tip-r.tot{border-top:1px solid var(--border);margin-top:3px;padding-top:3px}
+  .tc-note{font-size:12.5px;color:var(--faint);padding:2px 18px 12px}
+  .tc-note:empty{padding:0 0 10px}
+  .tc-table{max-height:320px;overflow:auto;border-top:1px solid var(--border)}
+  .tc-table table{width:100%;border-collapse:collapse;font-size:13px}
+  .tc-table th{position:sticky;top:0;background:var(--surface-2);text-align:left;font-weight:600;color:var(--muted);padding:6px 10px}
+  .tc-table td{padding:5px 10px;border-top:1px solid var(--border)} .tc-table td.num{text-align:right;font-variant-numeric:tabular-nums}
+  @media (max-width:600px){ .tc-head{padding:12px 12px 2px} .tc-wrap{padding:6px 6px 0} .tc-legend{padding:8px 12px 0} .tc-note{padding:2px 12px 10px} }
   .spark-empty{color:var(--faint)}
   .trend{font-size:12px;font-weight:600;color:var(--muted);margin-left:4px;white-space:nowrap}
   .two-col{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(420px,100%),1fr));gap:16px}
@@ -1701,6 +1747,480 @@ function trendArrow(cur, prev, decimals){
   const sign=d>0?"+":"", txt=`${sign}${Number(d.toFixed(decimals||0)).toLocaleString("el-GR")}`;
   return Math.abs(d)<eps ? `<span class="trend flat" title="σταθερό">→</span>` : `<span class="trend" title="${txt} από την προηγούμενη">${d>0?"↑":"↓"} ${txt}</span>`;
 }
+/* ============================ Time charts — every log on a time axis ============================ */
+// One component for all entry views. Three forms: stacked daily columns ("stack", e.g. t/day per
+// substrate), lines ("lines", e.g. CH₄ % per digester, with the ideal band) and lanes ("lanes": events
+// and intervals — shift tasks, incidents, maintenance). Data is loaded once for the longest range, so the
+// range buttons only re-draw and every entity keeps its colour. Each chart has a legend (≥ 2 series),
+// a crosshair / per-mark tooltip that also works with the keyboard (← →), and a table view.
+// Categorical order checked with the dataviz validator (light surface): CVD ΔE ≥ 11.8, normal ≥ 20.5;
+// four slots sit below 3:1 on white, so the legend + table view are always there.
+const TC_COLORS=["#257de0","#f47230","#00b894","#f2a600","#ee7fac","#008a17","#6a4ce2","#ec4647"];
+const TC_OTHER="#9aa39d";
+const TC_SEV={critical:"#b8352a",warning:"#c98a12",info:"#2558b0"};
+const TC_RANGES=[[30,"30 ημ."],[90,"90 ημ."],[365,"12 μήνες"]];
+const TC_MAXDAYS=365;
+const TC_MON=["Ιαν","Φεβ","Μαρ","Απρ","Μάι","Ιουν","Ιουλ","Αυγ","Σεπ","Οκτ","Νοε","Δεκ"];
+const tcDay=s=>{ const d=s instanceof Date?localDate(s):String(s).length>10?localDate(new Date(s)):String(s); const [y,m,dd]=d.split("-").map(Number); return Date.UTC(y,m-1,dd)/864e5; };
+const tcDate=n=>new Date(n*864e5);
+const tcDM=n=>{ const d=tcDate(n); return `${d.getUTCDate()}/${d.getUTCMonth()+1}`; };
+const tcDMY=n=>{ const d=tcDate(n); return `${d.getUTCDate()}/${d.getUTCMonth()+1}/${d.getUTCFullYear()}`; };
+const tcSince=()=>daysAgoDate(TC_MAXDAYS-1);
+const tcSVG=(tag,attrs)=>{ const e=document.createElementNS("http://www.w3.org/2000/svg",tag); for(const k in attrs) e.setAttribute(k,attrs[k]); return e; };
+function tcScale(lo,hi,zero){
+  if(zero){ lo=Math.min(0,lo); hi=Math.max(0,hi); }
+  if(!(hi>lo)){ const m=hi||1; lo=zero?0:m-Math.abs(m)*0.1-1e-9; hi=m+Math.abs(m)*0.1+1e-9; }
+  const raw=(hi-lo)/4, p=Math.pow(10,Math.floor(Math.log10(raw))), f=raw/p;
+  const step=(f<=1?1:f<=2?2:f<=2.5?2.5:f<=5?5:10)*p, a=Math.floor(lo/step+1e-9)*step, b=Math.ceil(hi/step-1e-9)*step, ticks=[];
+  for(let v=a; v<=b+step/1e6; v+=step) ticks.push(+v.toFixed(10));
+  return {lo:a, hi:b, ticks};
+}
+const tcTick=v=>Math.abs(v)>=10000 ? (v/1000).toLocaleString("el-GR",{maximumFractionDigits:1})+"K" : v.toLocaleString("el-GR",{maximumFractionDigits:2});
+// Keep the 7 largest entities (by total over the loaded data) and fold the rest into «Άλλα».
+function tcTop(series, n=7){
+  const tot=s=>s.points.reduce((a,p)=>a+(+p[1]||0),0);
+  const sorted=series.slice().sort((a,b)=>tot(b)-tot(a)||a.name.localeCompare(b.name,"el"));
+  if(sorted.length<=n+1) return sorted;
+  const rest=sorted.slice(n), pts={};
+  rest.forEach(s=>s.points.forEach(([d,v])=>{ pts[d]=(pts[d]||0)+(+v||0); }));
+  return [...sorted.slice(0,n), {key:"_other", name:`Άλλα (${rest.length})`, color:TC_OTHER, points:Object.entries(pts)}];
+}
+function tcStoredDays(key){ try{ return Number(localStorage.getItem("tc-days-"+key))||0; }catch(e){ return 0; } }
+function tcStoreDays(key,d){ try{ localStorage.setItem("tc-days-"+key,String(d)); }catch(e){} }
+const tcHandles={};
+// Called by the views' load functions after a save. The first load right after mounting is skipped
+// (the chart is already fetching).
+function tcReload(key){ const h=tcHandles[key]; if(h && h.host.isConnected && Date.now()-(h.born||0)>1500) h.reload(); }
+
+// cfg: {key, title, sub?, metrics?:[{key,label}], days?, load: async metric => model}
+// model: {kind:"stack"|"lines"|"lanes", series|lanes, unit?, fmt?, zero?, band?, agg?, markers?, maxGap?, note?, empty?}
+function timeChart(host, cfg){
+  const pref=(state.tc||(state.tc={}))[cfg.key] || (state.tc[cfg.key]={days:tcStoredDays(cfg.key)||cfg.days||90});
+  if(cfg.metrics && !cfg.metrics.some(m=>m.key===pref.metric)) pref.metric=cfg.metrics[0].key;
+  host.classList.add("panel","tc-panel"); host.dataset.chart=cfg.key;
+  host.innerHTML=`<div class="tc-head"><div class="tc-titles"><h3 class="tc-title">${esc(cfg.title)}</h3><div class="tc-sub">${esc(cfg.sub||"")}</div></div>
+      <div class="tc-ctrl"><div class="tc-seg" role="group" aria-label="Χρονικό διάστημα">${TC_RANGES.map(([d,l])=>`<button type="button" data-days="${d}">${l}</button>`).join("")}</div>
+      <button type="button" class="tc-tbl" aria-pressed="false">Πίνακας</button></div></div>
+    ${cfg.metrics?`<div class="tc-tabs" role="tablist" aria-label="Μέγεθος">${cfg.metrics.map(m=>`<button type="button" role="tab" data-metric="${esc(m.key)}">${esc(m.label)}</button>`).join("")}</div>`:""}
+    <div class="tc-legend"></div>
+    <div class="tc-wrap"><div class="tc-plot"></div><div class="tc-tip hidden" role="status" aria-live="polite"></div></div>
+    <div class="tc-note"></div><div class="tc-table hidden"></div>`;
+  const cache={}; let model=null, lastW=0;
+  const sync=()=>{
+    host.querySelectorAll("[data-days]").forEach(b=>{ const on=+b.dataset.days===pref.days; b.classList.toggle("on",on); b.setAttribute("aria-pressed",on); });
+    host.querySelectorAll("[data-metric]").forEach(b=>{ const on=b.dataset.metric===pref.metric; b.classList.toggle("on",on); b.setAttribute("aria-selected",on); });
+    const t=host.querySelector(".tc-tbl"); t.classList.toggle("on",!!pref.table); t.setAttribute("aria-pressed",!!pref.table);
+    host.querySelector(".tc-table").classList.toggle("hidden",!pref.table);
+  };
+  const draw=()=>{ if(!model||!host.isConnected) return; lastW=host.querySelector(".tc-wrap").clientWidth; tcDraw(host, model, pref, cfg); };
+  const load=async(force)=>{
+    const m=pref.metric||"";
+    if(force||!cache[m]){
+      host.classList.add("tc-busy");                     // refetch keeps the previous frame, dimmed
+      try{ cache[m]=await cfg.load(m); }catch(e){ cache[m]={error:e.message||String(e)}; }
+      host.classList.remove("tc-busy");
+    }
+    model=cache[m]; draw();
+  };
+  host.querySelectorAll("[data-days]").forEach(b=>b.onclick=()=>{ pref.days=+b.dataset.days; tcStoreDays(cfg.key,pref.days); sync(); draw(); });
+  host.querySelectorAll("[data-metric]").forEach(b=>b.onclick=()=>{ pref.metric=b.dataset.metric; sync(); load(); });
+  host.querySelector(".tc-tbl").onclick=()=>{ pref.table=!pref.table; sync(); draw(); };
+  if(window.ResizeObserver){
+    const ro=new ResizeObserver(()=>{ if(!host.isConnected){ ro.disconnect(); return; } const w=host.querySelector(".tc-wrap").clientWidth; if(Math.abs(w-lastW)>4) draw(); });
+    ro.observe(host);
+  }
+  sync(); load();
+  const h={host, born:Date.now(), reload:()=>{ Object.keys(cache).forEach(k=>delete cache[k]); return load(true); }};
+  tcHandles[cfg.key]=h; return h;
+}
+
+function tcDraw(host, M, pref, cfg){
+  const plot=host.querySelector(".tc-plot"), tip=host.querySelector(".tc-tip"), legend=host.querySelector(".tc-legend"),
+        note=host.querySelector(".tc-note"), tbl=host.querySelector(".tc-table");
+  plot.innerHTML=""; legend.innerHTML=""; tip.classList.add("hidden"); tbl.innerHTML="";
+  note.textContent=M.note||"";
+  if(M.error){ plot.innerHTML=`<div class="empty">Σφάλμα φόρτωσης: ${esc(M.error)}</div>`; return; }
+  const today=tcDay(localDate()), from=today-pref.days+1;
+  const W=Math.max(280, host.querySelector(".tc-wrap").clientWidth), narrow=W<560;
+  const fmt=M.fmt||(v=>fmtNum(v)), unit=M.unit?" "+M.unit:"";
+  // ---- lanes ------------------------------------------------------------------
+  if(M.kind==="lanes"){
+    const lanes=(M.lanes||[]).map(l=>({...l, items:l.items.filter(it=>{ const s=tcDay(it.start), e=it.end?tcDay(it.end):today; return e>=from && s<=today; })}))
+                             .filter(l=>l.items.length || l.keep);
+    if(!lanes.length){ plot.innerHTML=`<div class="empty">${esc(M.empty||"Καμία καταχώρηση σε αυτό το διάστημα.")}</div>`; return; }
+    const maxLanes=M.maxLanes||12, shown=lanes.slice(0,maxLanes);
+    if(lanes.length>maxLanes) note.textContent=(M.note?M.note+" · ":"")+`Εμφανίζονται ${maxLanes} από ${lanes.length} γραμμές — όλες στον Πίνακα.`;
+    const hasSub=lanes.some(l=>l.sub);
+    const labW=narrow?0:Math.min(260, Math.max(90, W*0.3)), padL=labW+8, padR=12, padT=narrow?16:6, rowH=narrow?42:(hasSub?40:30), axisH=24;
+    const H=padT+shown.length*rowH+axisH, pw=W-padL-padR, n=pref.days, x=d=>padL+(d-from)/n*pw;
+    const svg=tcSVG("svg",{width:W,height:H,viewBox:`0 0 ${W} ${H}`,role:"img","aria-label":`${cfg.title}: ${lanes.reduce((a,l)=>a+l.items.length,0)} καταχωρήσεις, ${pref.days} ημέρες`});
+    plot.appendChild(svg);                                // in the DOM now, so labels can be measured
+    tcAxisX(svg, from, n, x, padT+shown.length*rowH, pw, padL);
+    const marks=[];
+    shown.forEach((l,i)=>{
+      const yc=padT+i*rowH+(narrow?rowH-12:rowH/2);
+      svg.appendChild(tcSVG("line",{x1:padL,x2:W-padR,y1:yc,y2:yc,class:"tc-grid"}));
+      const fit=(t,txt,room)=>{ t.textContent=txt; let nm=txt; while(nm.length>4 && t.getComputedTextLength && t.getComputedTextLength()>room){ nm=nm.slice(0,-2); t.textContent=nm.trimEnd()+"…"; } };
+      const full=l.sub?`${l.name} · ${l.sub}`:l.name, room=(narrow?pw:labW)-4;
+      const lab=tcSVG("text",{x:narrow?padL:labW, y:narrow?yc-13:(l.sub?yc-2:yc+4), "text-anchor":narrow?"start":"end", class:"tc-lane"});
+      svg.appendChild(lab); fit(lab, narrow?full:l.name, room);
+      if(l.sub && !narrow){ const sb=tcSVG("text",{x:labW, y:yc+12, "text-anchor":"end", class:"tc-lane-sub"}); svg.appendChild(sb); fit(sb, l.sub, room); }
+      const tt=tcSVG("title",{}); tt.textContent=full; lab.appendChild(tt);
+      l.items.forEach(it=>{
+        const s=Math.max(tcDay(it.start),from), e=it.end?Math.min(tcDay(it.end),today):today, color=it.color||l.color||TC_COLORS[0];
+        const g=tcSVG("g",{class:"tc-mark",tabindex:"0"});
+        if(it.point){
+          const cx=x(s+0.5);
+          g.appendChild(tcSVG("rect",{x:cx-12,y:yc-12,width:24,height:24,fill:"transparent"}));
+          g.appendChild(tcSVG("circle",{cx,cy:yc,r:5,fill:color,stroke:"var(--surface)","stroke-width":2}));
+        } else {
+          const x1=x(s), x2=Math.max(x(e+1), x1+4);
+          g.appendChild(tcSVG("rect",{x:x1,y:yc-12,width:x2-x1,height:24,fill:"transparent"}));
+          g.appendChild(tcSVG("rect",{x:x1,y:yc-5,width:x2-x1,height:10,rx:4,fill:color,"fill-opacity":it.end?1:0.45}));
+          if(!it.end) g.appendChild(tcSVG("rect",{x:x2-3,y:yc-7,width:3,height:14,rx:1.5,fill:color}));
+        }
+        g.addEventListener("pointerenter",ev=>tcTipShow(host, g, [it.title||l.name, ...(it.lines||[])]));
+        g.addEventListener("focus",()=>tcTipShow(host, g, [it.title||l.name, ...(it.lines||[])]));
+        g.addEventListener("pointerleave",()=>tip.classList.add("hidden")); g.addEventListener("blur",()=>tip.classList.add("hidden"));
+        svg.appendChild(g); marks.push(g);
+      });
+    });
+    if(M.legend) tcLegend(legend, M.legend, "dot");
+    if(pref.table) tcTableLanes(tbl, lanes);
+    return;
+  }
+  // ---- stack / lines -------------------------------------------------------------
+  const series=(M.series||[]).map((s,i)=>({...s, color:s.color||TC_COLORS[i%TC_COLORS.length], pts:s.points.map(([d,v])=>[tcDay(d),+v]).filter(([d,v])=>d>=from&&d<=today&&isFinite(v)).sort((a,b)=>a[0]-b[0])}));
+  const any=series.some(s=>s.pts.length);
+  if(!any){ plot.innerHTML=`<div class="empty">${esc(M.empty||"Καμία καταχώρηση σε αυτό το διάστημα.")}</div>`; if(series.length>1) tcLegend(legend, series, M.kind==="lines"?"line":"rect"); return; }
+  const padR=12, padT=10, axisH=24, H=(narrow?190:230), plotH=H-padT-axisH;
+  const n=pref.days;
+  // bucket so a column is ≥ 6 px wide: day → week → fortnight → month
+  const probeW=W-60; let bucket=1; for(const b of [1,7,14,30]){ bucket=b; if(probeW/(n/b)>=6) break; }
+  const nb=Math.ceil(n/bucket), b0=today-nb*bucket+1, bIdx=d=>Math.floor((d-b0)/bucket);
+  let rows;                                             // per bucket: {d0, vals:[…per series], cnt}
+  if(M.kind==="stack"){
+    rows=Array.from({length:nb},(_,i)=>({d0:b0+i*bucket, vals:series.map(()=>0), days:new Set()}));
+    series.forEach((s,si)=>s.pts.forEach(([d,v])=>{ const r=rows[bIdx(d)]; if(r){ r.vals[si]+=v; r.days.add(d); } }));
+    if(M.agg==="daymean" && bucket>1) rows.forEach(r=>{ const k=r.days.size||1; r.vals=r.vals.map(v=>v/k); });
+  } else {
+    rows=null;
+  }
+  // y scale
+  let lo=Infinity, hi=-Infinity;
+  if(M.kind==="stack") rows.forEach(r=>{ const t=r.vals.reduce((a,b)=>a+b,0); hi=Math.max(hi,t); lo=0; });
+  else series.forEach(s=>s.pts.forEach(([,v])=>{ lo=Math.min(lo,v); hi=Math.max(hi,v); }));
+  if(M.band){ if(M.band.min!=null){ lo=Math.min(lo,M.band.min); hi=Math.max(hi,M.band.min); } if(M.band.max!=null){ hi=Math.max(hi,M.band.max); lo=Math.min(lo,M.band.max); } }
+  const sc=tcScale(lo,hi,M.kind==="stack"||M.zero);
+  const tickW=Math.max(...sc.ticks.map(t=>tcTick(t).length))*7+10, padL=Math.max(34,tickW);
+  const pw=W-padL-padR, slot=pw/nb, x=d=>padL+(d-b0)/(nb*bucket)*pw, y=v=>padT+plotH-(v-sc.lo)/(sc.hi-sc.lo)*plotH;
+  const svg=tcSVG("svg",{width:W,height:H,viewBox:`0 0 ${W} ${H}`,role:"img",tabindex:"0",
+    "aria-label":`${cfg.title}: ${pref.days} ημέρες. Με τα βέλη ← → διαβάζεις τις τιμές ανά ${bucket===1?"ημέρα":"περίοδο"}.`});
+  sc.ticks.forEach(t=>{ const yy=y(t);
+    svg.appendChild(tcSVG("line",{x1:padL,x2:W-padR,y1:yy,y2:yy,class:t===0||t===sc.lo?"tc-base":"tc-grid"}));
+    const tx=tcSVG("text",{x:padL-6,y:yy+4,"text-anchor":"end",class:"tc-tick"}); tx.textContent=tcTick(t); svg.appendChild(tx); });
+  if(M.band && (M.band.min!=null||M.band.max!=null)){
+    const y1=y(M.band.max!=null?M.band.max:sc.hi), y2=y(M.band.min!=null?M.band.min:sc.lo);
+    svg.insertBefore(tcSVG("rect",{x:padL,y:y1,width:pw,height:Math.max(1,y2-y1),fill:"#1f7a4f","fill-opacity":0.1}), svg.firstChild);
+  }
+  tcAxisX(svg, b0, nb*bucket, x, padT+plotH, pw, padL, true);
+  if(M.kind==="stack"){
+    const bw=Math.min(24, Math.max(2, slot-2));
+    rows.forEach(r=>{
+      let base=y(0), first=true; const cx=padL+(bIdx(r.d0)+0.5)*slot;
+      const parts=r.vals.map((v,si)=>[v,si]).filter(([v])=>v>0);
+      parts.forEach(([v,si],k)=>{
+        const h=v/(sc.hi-sc.lo)*plotH, top=base-h, gap=first?0:2, last=k===parts.length-1;
+        const hh=Math.max(0,h-gap); if(hh<=0.3){ base=top; first=false; return; }
+        const x1=cx-bw/2, rr=last?Math.min(4,hh,bw/2):0;
+        const d=rr?`M${x1},${top+hh+0} L${x1},${top+rr} Q${x1},${top} ${x1+rr},${top} L${x1+bw-rr},${top} Q${x1+bw},${top} ${x1+bw},${top+rr} L${x1+bw},${top+hh} Z`
+                  :`M${x1},${top} h${bw} v${hh} h${-bw} Z`;
+        svg.appendChild(tcSVG("path",{d, fill:series[si].color, class:"tc-col"}));
+        base=top; first=false;
+      });
+    });
+  } else {
+    const maxGap=M.maxGap||Infinity;
+    series.forEach(s=>{
+      if(!s.pts.length) return;
+      let d="", prev=null;
+      s.pts.forEach(([dd,v])=>{ const px=x(dd+0.5), py=y(v); d+=(prev===null||dd-prev>maxGap?"M":"L")+px.toFixed(1)+","+py.toFixed(1)+" "; prev=dd; });
+      svg.appendChild(tcSVG("path",{d,fill:"none",stroke:s.color,"stroke-width":2,"stroke-linejoin":"round","stroke-linecap":"round"}));
+      const showDots=M.markers || s.pts.length<=40;
+      (showDots?s.pts:[s.pts[s.pts.length-1]]).forEach(([dd,v])=>svg.appendChild(tcSVG("circle",{cx:x(dd+0.5),cy:y(v),r:4,fill:s.color,stroke:"var(--surface)","stroke-width":2})));
+    });
+  }
+  // crosshair + tooltip (one readout, every series)
+  const hair=tcSVG("line",{x1:0,x2:0,y1:padT,y2:padT+plotH,class:"tc-hair",visibility:"hidden"}); svg.appendChild(hair);
+  const hit=tcSVG("rect",{x:padL,y:padT,width:pw,height:plotH,fill:"transparent"}); svg.appendChild(hit);
+  const readout=i=>{
+    const d0=b0+i*bucket, d1=d0+bucket-1, lines=[], when=bucket===1?tcDMY(d0):`${tcDM(d0)} – ${tcDMY(Math.min(d1,today))}`;
+    let tot=0, has=false;
+    if(M.kind==="stack"){
+      const r=rows[i];
+      const parts=series.map((s,si)=>[s,r.vals[si]]).filter(([,v])=>v>0).sort((a,b)=>b[1]-a[1]);
+      parts.forEach(([s,v],k)=>{ has=true; tot+=v; if(k<6) lines.push({color:s.color,name:s.name,val:fmt(v)+unit}); });
+      if(parts.length>6) lines.push({name:`+ ${parts.length-6} ακόμη (στον Πίνακα)`,val:""});
+      if(parts.length>1) lines.push({name:"Σύνολο",val:fmt(tot)+unit,total:true});
+    } else {
+      series.forEach(s=>{ const inB=s.pts.filter(([d])=>d>=d0&&d<=d1); if(!inB.length) return; has=true;
+        const v=inB.reduce((a,p)=>a+p[1],0)/inB.length; lines.push({color:s.color,name:s.name+(inB.length>1?` (μ.ό. ${inB.length})`:""),val:fmt(v)+unit}); });
+    }
+    return {when: when+(bucket>1&&M.kind==="stack"&&M.agg==="daymean"?" · μ.ό. ημέρας":bucket>1&&M.kind==="stack"?" · σύνολο":""), lines, has};
+  };
+  let cur=-1;
+  const show=i=>{ i=Math.max(0,Math.min(nb-1,i)); cur=i; const cx=padL+(i+0.5)*slot;
+    hair.setAttribute("x1",cx); hair.setAttribute("x2",cx); hair.setAttribute("visibility","visible");
+    const r=readout(i); tcTipRender(host, r.when, r.has?r.lines:[{name:"Χωρίς καταχώρηση",val:""}], cx, padT); };
+  const hide=()=>{ hair.setAttribute("visibility","hidden"); tip.classList.add("hidden"); };
+  const dataIdx=M.kind==="lines" ? [...new Set(series.flatMap(s=>s.pts.map(([d])=>bIdx(d))))].sort((a,b)=>a-b) : null;
+  const snap=i=>{ if(!dataIdx||!dataIdx.length) return i; let best=dataIdx[0]; dataIdx.forEach(k=>{ if(Math.abs(k-i)<Math.abs(best-i)) best=k; }); return best; };
+  const idxAt=ev=>{ const b=svg.getBoundingClientRect(); return snap(Math.floor((ev.clientX-b.left-padL)/slot)); };
+  svg.addEventListener("pointermove",ev=>{ const i=idxAt(ev); if(i>=0&&i<nb) show(i); else hide(); });
+  svg.addEventListener("pointerleave",hide);
+  svg.addEventListener("focus",()=>{ let i=nb-1; if(M.kind==="stack") while(i>0 && !rows[i].vals.some(v=>v>0)) i--; show(snap(i)); });
+  svg.addEventListener("blur",hide);
+  const step=dir=>{ if(!dataIdx) return show(cur+dir); const k=dataIdx.indexOf(cur); show(dataIdx[Math.max(0,Math.min(dataIdx.length-1,(k<0?dataIdx.length-1:k)+dir))]); };
+  svg.addEventListener("keydown",ev=>{ if(ev.key==="ArrowLeft"){ step(-1); ev.preventDefault(); } else if(ev.key==="ArrowRight"){ step(1); ev.preventDefault(); } else if(ev.key==="Escape") hide(); });
+  plot.appendChild(svg);
+  const legItems=series.filter(s=>s.points.length).map(s=>({name:s.name,color:s.color}));
+  if(M.band) legItems.push({name:M.band.label||"Ιδανικό εύρος", color:"rgba(31,122,79,.18)", band:true});
+  if(legItems.length>1 || M.band) tcLegend(legend, legItems, M.kind==="lines"?"line":"rect");
+  if(bucket>1) note.textContent=(M.note?M.note+" · ":"")+(M.kind==="stack"?(M.agg==="daymean"?`Κάθε στήλη: μέσος όρος ημέρας ανά ${bucket===7?"εβδομάδα":bucket===14?"δεκαπενθήμερο":"μήνα"}.`:`Κάθε στήλη: σύνολο ${bucket===7?"εβδομάδας":bucket===14?"δεκαπενθημέρου":"μήνα"}.`):"");
+  if(pref.table) tcTableSeries(tbl, series, M, from, today, fmt);
+}
+function tcAxisX(svg, from, n, x, y0, pw, padL, base){
+  const today=from+n-1, tickEvery=n<=35?7:n<=120?14:0;
+  const ticks=[];
+  if(tickEvery){ for(let d=today; d>=from; d-=tickEvery) ticks.unshift(d); }
+  else { const d=tcDate(from); let m=new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth()+1, 1));
+    const step=pw<420?2:1;
+    while(m.getTime()/864e5<=today){ ticks.push(m.getTime()/864e5); m=new Date(Date.UTC(m.getUTCFullYear(), m.getUTCMonth()+step, 1)); } }
+  if(!base) svg.appendChild(tcSVG("line",{x1:padL,x2:padL+pw,y1:y0,y2:y0,class:"tc-base"}));
+  ticks.forEach(d=>{ const t=tcSVG("text",{x:x(d+0.5),y:y0+16,"text-anchor":"middle",class:"tc-tick"});
+    const dt=tcDate(d); t.textContent=tickEvery?tcDM(d):(TC_MON[dt.getUTCMonth()]+(dt.getUTCMonth()===0?" "+String(dt.getUTCFullYear()).slice(2):"")); svg.appendChild(t); });
+}
+function tcLegend(el, items, shape){
+  el.innerHTML="";
+  items.forEach(it=>{ const s=document.createElement("span"); s.className="tc-key";
+    const k=document.createElement("i"); k.className="tc-sw "+(it.band?"band":shape); k.style.background=it.color; s.appendChild(k);
+    s.appendChild(document.createTextNode(it.name)); el.appendChild(s); });
+}
+function tcTipRender(host, head, lines, cx, top){
+  const tip=host.querySelector(".tc-tip"); tip.innerHTML="";
+  const h=document.createElement("div"); h.className="tc-tip-h"; h.textContent=head; tip.appendChild(h);
+  lines.forEach(l=>{ const r=document.createElement("div"); r.className="tc-tip-r"+(l.total?" tot":"");
+    const v=document.createElement("b"); v.textContent=l.val; r.appendChild(v);
+    const n=document.createElement("span"); if(l.color){ const k=document.createElement("i"); k.style.background=l.color; n.appendChild(k); }
+    const nm=document.createElement("u"); nm.textContent=l.name; n.appendChild(nm); r.appendChild(n); tip.appendChild(r); });
+  tip.classList.remove("hidden");
+  const wrap=host.querySelector(".tc-wrap"), tw=tip.offsetWidth, ww=wrap.clientWidth;
+  tip.style.left=(cx+14+tw>ww ? Math.max(0,cx-14-tw) : cx+14)+"px";
+  tip.style.top=Math.max(0, Math.min(top, wrap.clientHeight-tip.offsetHeight-2))+"px";   // never cut by the panel edge
+}
+function tcTipShow(host, g, texts){
+  const wrap=host.querySelector(".tc-wrap").getBoundingClientRect(), b=g.getBoundingClientRect();
+  tcTipRender(host, texts[0], texts.slice(1).map(t=>({name:t,val:""})), b.left-wrap.left+b.width/2, Math.max(0,b.bottom-wrap.top+2));
+}
+function tcTableSeries(el, series, M, from, today, fmt){
+  const days=new Set(); series.forEach(s=>s.pts.forEach(([d])=>days.add(d)));
+  const list=[...days].sort((a,b)=>b-a), t=document.createElement("table"), hr=t.createTHead().insertRow();
+  ["Ημ/νία",...series.map(s=>s.name), ...(M.kind==="stack"&&series.length>1?["Σύνολο"]:[])].forEach(h=>{ const th=document.createElement("th"); th.textContent=h+(h!=="Ημ/νία"&&M.unit?` (${M.unit})`:""); hr.appendChild(th); });
+  const tb=t.createTBody();
+  list.forEach(d=>{ const r=tb.insertRow(); r.insertCell().textContent=tcDMY(d); let tot=0;
+    series.forEach(s=>{ const v=s.pts.filter(p=>p[0]===d); const c=r.insertCell(); c.className="num";
+      if(v.length){ const val=M.kind==="stack"?v.reduce((a,p)=>a+p[1],0):v.reduce((a,p)=>a+p[1],0)/v.length; tot+=val; c.textContent=fmt(val); } else c.textContent="—"; });
+    if(M.kind==="stack"&&series.length>1){ const c=r.insertCell(); c.className="num"; c.textContent=fmt(tot); } });
+  el.appendChild(t);
+}
+function tcTableLanes(el, lanes){
+  const t=document.createElement("table"), hr=t.createTHead().insertRow();
+  ["Γραμμή","Από","Έως","Τι"].forEach(h=>{ const th=document.createElement("th"); th.textContent=h; hr.appendChild(th); });
+  const tb=t.createTBody(), rows=[];
+  lanes.forEach(l=>l.items.forEach(it=>rows.push([l.sub?`${l.name} · ${l.sub}`:l.name,it])));
+  rows.sort((a,b)=>tcDay(b[1].start)-tcDay(a[1].start)).forEach(([ln,it])=>{ const r=tb.insertRow();
+    r.insertCell().textContent=ln; r.insertCell().textContent=tcDMY(tcDay(it.start));
+    r.insertCell().textContent=it.point?"—":it.end?tcDMY(tcDay(it.end)):"σε εξέλιξη";
+    r.insertCell().textContent=[it.title,...(it.lines||[])].filter(Boolean).join(" · "); });
+  el.appendChild(t);
+}
+
+// ---- the time chart of each entry view --------------------------------------------------------
+// Rows are fetched once (last 12 months) and shared by the chart's tabs; a unit keeps its colour
+// everywhere (slot = its position in the unit list), a substrate keeps the colour of its rank in the
+// whole plant, so switching tab or range never repaints a survivor.
+const tcUnitColor=id=>{ const i=state.units.findIndex(u=>u.id===id); return i<0?TC_OTHER:TC_COLORS[i%TC_COLORS.length]; };
+const tcUnitTabs=all=>state.units.length>1?[{key:"",label:all||"Όλες οι μονάδες"},...state.units.map(u=>({key:u.id,label:u.name}))]:null;
+function tcFetcher(fn){ let p=null; const f=()=>p||(p=fn().catch(e=>{ p=null; throw e; })); f.reset=()=>{ p=null; }; return f; }
+function tcMount(id, make){ const host=$("#"+id); if(!host) return null; const h=make(host); return h; }
+
+function chartFeeding(host){
+  const rows=tcFetcher(async()=>{ const { data, error } = await sb.from("feeding").select("feed_date,unit_id,feedstock_id,mass_t")
+    .eq("tenant_id",state.tenantId).gte("feed_date",tcSince()).limit(50000); if(error) throw error; return data||[]; });
+  const name=id=>(state.feedstockById[id]||{}).name||"(άγνωστο υπόστρωμα)";
+  const h=timeChart(host,{key:"feeding", title:"Τροφοδοσία ανά ημέρα", sub:"Τόνοι ανά υπόστρωμα — όπως καταχωρήθηκαν", metrics:tcUnitTabs(),
+    load: async unit=>{
+      const all=await rows(), tot={};
+      all.forEach(r=>{ const n=name(r.feedstock_id); tot[n]=(tot[n]||0)+(+r.mass_t||0); });
+      const rank=Object.keys(tot).sort((a,b)=>tot[b]-tot[a]||a.localeCompare(b,"el")), slot={};
+      rank.forEach((n,i)=>{ slot[n]=i<7?TC_COLORS[i]:TC_OTHER; });
+      const by={};
+      all.filter(r=>!unit||r.unit_id===unit).forEach(r=>{ const n=name(r.feedstock_id), k=slot[n]===TC_OTHER?"Άλλα":n;
+        const s=by[k]||(by[k]={}); s[r.feed_date]=(s[r.feed_date]||0)+(+r.mass_t||0); });
+      const series=Object.entries(by).map(([n,d])=>({key:n, name:n, color:n==="Άλλα"?TC_OTHER:slot[n], points:Object.entries(d)}))
+        .sort((a,b)=>(a.name==="Άλλα")-(b.name==="Άλλα")||rank.indexOf(a.name)-rank.indexOf(b.name));
+      return {kind:"stack", agg:"daymean", unit:"t", fmt:v=>fmtNum(Math.round(v*10)/10), series,
+        empty:"Δεν υπάρχει καταχωρημένη τροφοδοσία σε αυτό το διάστημα — καταχώρησε από τον Σχεδιασμό σιτηρεσίου."};
+    }});
+  h.reload=((orig)=>()=>{ rows.reset(); return orig(); })(h.reload);
+  return h;
+}
+
+const PROD_METRICS=[
+  {key:"kwh_el", label:"Ηλεκτρική ενέργεια", kind:"stack", unit:"MWh", scale:0.001, dec:1},
+  {key:"chp_hours", label:"Ώρες ΣΗΘ", kind:"lines", unit:"h", dec:1, zero:true, band:{min:20,max:24,label:"Κανονικά ≥ 20 h (όριο συναγερμού)"}},
+  {key:"flare_hours", label:"Ώρες πυρσού", kind:"lines", unit:"h", dec:1, zero:true},
+  {key:"biogas_m3", label:"Βιοαέριο", kind:"stack", unit:"m³", dec:0},
+  {key:"ch4_pct", label:"CH₄ %", kind:"lines", unit:"%", dec:1},
+  {key:"digester_temp_c", label:"Θερμοκρασία χωνευτή", kind:"lines", unit:"°C", dec:1},
+];
+function chartProduction(host){
+  const rows=tcFetcher(async()=>{ const { data, error } = await sb.from("production").select("log_date,unit_id,kwh_el,chp_hours,flare_hours,biogas_m3,ch4_pct,digester_temp_c")
+    .eq("tenant_id",state.tenantId).gte("log_date",tcSince()).limit(20000); if(error) throw error; return data||[]; });
+  const h=timeChart(host,{key:"production", title:"Παραγωγή στον χρόνο", sub:"Ημερήσιες εγγραφές λειτουργίας ανά μονάδα", metrics:PROD_METRICS.map(m=>({key:m.key,label:m.label})),
+    load: async key=>{
+      const m=PROD_METRICS.find(x=>x.key===key)||PROD_METRICS[0], all=await rows(), by={};
+      all.forEach(r=>{ const v=r[m.key]; if(v==null||v==="") return; (by[r.unit_id]||(by[r.unit_id]={}))[r.log_date]=(+v)*(m.scale||1); });
+      const series=state.units.filter(u=>by[u.id]).map(u=>({key:u.id, name:u.name, color:tcUnitColor(u.id), points:Object.entries(by[u.id])}));
+      return {kind:m.kind, agg:"daymean", unit:m.unit, zero:m.zero, band:m.band, maxGap:3,
+        fmt:v=>Number(v).toLocaleString("el-GR",{maximumFractionDigits:m.dec,minimumFractionDigits:0}), series,
+        empty:`Καμία τιμή «${m.label}» σε αυτό το διάστημα.`};
+    }});
+  h.reload=((orig)=>()=>{ rows.reset(); return orig(); })(h.reload);
+  return h;
+}
+
+function chartLab(host){
+  const rows=tcFetcher(async()=>{ const { data, error } = await sb.from("analyses")
+    .select("value,parameter_id,measured_at,created_at,sample:samples(unit_id,taken_at)")
+    .eq("tenant_id",state.tenantId).gte("created_at",tcSince()).limit(50000); if(error) throw error; return data||[]; });
+  const pById={}; state.params.forEach(p=>{ pById[p.id]=p; });
+  let h=null;
+  const mount=async()=>{
+    let all=[]; try{ all=await rows(); }catch(e){ host.innerHTML=`<div class="empty">Σφάλμα: ${esc(e.message)}</div>`; return; }
+    const have=new Set(all.map(a=>a.parameter_id));
+    const metrics=state.params.filter(p=>have.has(p.id)).map(p=>({key:p.id,label:p.label_el||p.code}));
+    if(!metrics.length){ host.classList.add("panel","tc-panel"); host.innerHTML=`<div class="tc-head"><div class="tc-titles"><h3 class="tc-title">Αναλύσεις στον χρόνο</h3></div></div><div class="empty">Δεν υπάρχουν ακόμα αναλύσεις. Μόλις καταχωρήσεις, εμφανίζονται εδώ ανά χωνευτή.</div>`; return; }
+    const fos=metrics.find(m=>/fos/i.test((pById[m.key]||{}).code||""));
+    const pref=(state.tc||(state.tc={})).lab; if(!pref && fos) state.tc.lab={days:tcStoredDays("lab")||90, metric:fos.key};
+    h=timeChart(host,{key:"lab", title:"Αναλύσεις στον χρόνο", sub:"Μία γραμμή ανά χωνευτή · πράσινη ζώνη = ιδανικό εύρος", metrics,
+      load: async pid=>{
+        const p=pById[pid]||{}, data=await rows(), by={};
+        data.filter(a=>a.parameter_id===pid && a.value!=null).forEach(a=>{
+          const u=(a.sample&&a.sample.unit_id)||"", d=localDate(new Date(a.measured_at||(a.sample&&a.sample.taken_at)||a.created_at));
+          const s=by[u]||(by[u]={}); (s[d]||(s[d]=[])).push(+a.value); });
+        const series=Object.entries(by).map(([u,d])=>({key:u, name:u?unitName(u):"Χωρίς χωνευτή", color:u?tcUnitColor(u):TC_OTHER,
+          points:Object.entries(d).map(([k,v])=>[k, v.reduce((a,b)=>a+b,0)/v.length])}))
+          .sort((a,b)=>state.units.findIndex(x=>x.id===a.key)-state.units.findIndex(x=>x.id===b.key));
+        const dec=p.decimals!=null?p.decimals:2;
+        return {kind:"lines", markers:true, unit:p.default_unit||"", series,
+          band:(p.ideal_min!=null||p.ideal_max!=null)?{min:p.ideal_min,max:p.ideal_max,label:"Ιδανικό εύρος"}:null,
+          fmt:v=>Number(v).toLocaleString("el-GR",{maximumFractionDigits:dec}), empty:"Καμία τιμή σε αυτό το διάστημα."};
+      }});
+    h.reload=((orig)=>()=>{ rows.reset(); return orig(); })(h.reload);
+  };
+  const outer={host, born:Date.now(), reload:()=>{ rows.reset(); return h?h.reload():mount(); }};
+  tcHandles.lab=outer; mount();
+  return outer;
+}
+
+function chartDigestate(host){
+  const rows=tcFetcher(async()=>{ const { data, error } = await sb.from("digestate").select("log_date,unit_id,mass_t,destination")
+    .eq("tenant_id",state.tenantId).gte("log_date",tcSince()).limit(20000); if(error) throw error; return data||[]; });
+  const keys=Object.keys(DIG_DEST);
+  const h=timeChart(host,{key:"digestate", title:"Απομάκρυνση χωνεύματος", sub:"Τόνοι ανά προορισμό", metrics:tcUnitTabs(),
+    load: async unit=>{
+      const by={}; (await rows()).filter(r=>!unit||r.unit_id===unit).forEach(r=>{ const k=r.destination||"other";
+        const s=by[k]||(by[k]={}); s[r.log_date]=(s[r.log_date]||0)+(+r.mass_t||0); });
+      const series=keys.filter(k=>by[k]).map(k=>({key:k, name:DIG_DEST[k], color:TC_COLORS[keys.indexOf(k)], points:Object.entries(by[k])}));
+      return {kind:"stack", agg:"sum", unit:"t", fmt:v=>fmtNum(Math.round(v)), series, empty:"Καμία κίνηση χωνεύματος σε αυτό το διάστημα."};
+    }});
+  h.reload=((orig)=>()=>{ rows.reset(); return orig(); })(h.reload);
+  return h;
+}
+
+function chartAlerts(host){
+  const rows=tcFetcher(async()=>{ const { data, error } = await sb.from("alerts").select("created_at,severity,unit_id")
+    .eq("tenant_id",state.tenantId).gte("created_at",tcSince()).limit(20000); if(error) throw error; return data||[]; });
+  const SEV=[["critical","⛔ Κρίσιμοι"],["warning","⚠ Προειδοποιήσεις"]];
+  const h=timeChart(host,{key:"alerts", title:"Συναγερμοί που άνοιξαν", sub:"Πλήθος ανά ημέρα και σοβαρότητα", metrics:tcUnitTabs(),
+    load: async unit=>{
+      const by={}; (await rows()).filter(r=>!unit||r.unit_id===unit).forEach(r=>{ const s=by[r.severity]||(by[r.severity]={}), d=localDate(new Date(r.created_at)); s[d]=(s[d]||0)+1; });
+      const series=SEV.filter(([k])=>by[k]).map(([k,l])=>({key:k, name:l, color:TC_SEV[k], points:Object.entries(by[k])}));
+      return {kind:"stack", agg:"sum", unit:"", fmt:v=>String(Math.round(v)), series, empty:"Κανένας συναγερμός σε αυτό το διάστημα. 👍"};
+    }});
+  h.reload=((orig)=>()=>{ rows.reset(); return orig(); })(h.reload);
+  return h;
+}
+
+function chartShift(host){
+  const rows=tcFetcher(async()=>{
+    const [l,t]=await Promise.all([
+      sb.from("shift_log").select("shift_date,shift,created_at,body").eq("tenant_id",state.tenantId).gte("shift_date",tcSince()).limit(5000),
+      sb.from("shift_tasks").select("title,unit_id,due_date,created_at,done_at,done_note").eq("tenant_id",state.tenantId).limit(5000)]);
+    if(l.error) throw l.error; if(t.error) throw t.error; return {log:l.data||[], tasks:t.data||[]}; });
+  const SH=Object.keys(SHIFT);
+  const h=timeChart(host,{key:"shift", title:"Βάρδιες & εκκρεμότητες στον χρόνο", sub:"Κουκκίδα = παράδοση βάρδιας · μπάρα = εκκρεμότητα από το άνοιγμα ως το κλείσιμο",
+    load: async ()=>{
+      const { log, tasks } = await rows();
+      const hand={name:"Παραδόσεις βάρδιας", keep:true, items:log.map(r=>({point:true, start:r.shift_date, color:TC_COLORS[Math.max(0,SH.indexOf(r.shift))],
+        title:`${fmtDate(r.shift_date)} · ${SHIFT[r.shift]||r.shift||"βάρδια"}`, lines:[(r.body||"").replace(/\s+/g," ").slice(0,140)+((r.body||"").length>140?"…":"")]}))};
+      const tl=tasks.slice().sort((a,b)=>String(b.created_at).localeCompare(String(a.created_at))).map(t=>({
+        name:t.title, items:[{start:t.created_at, end:t.done_at||null, color:t.done_at?"#8a948e":TC_COLORS[6], title:t.title,
+          lines:[t.unit_id?unitName(t.unit_id):"Όλη η μονάδα", `Άνοιξε ${fmtDate(t.created_at)}`, t.done_at?`Έκλεισε ${fmtDate(t.done_at)}${t.done_note?" — "+t.done_note:""}`:"Εκκρεμεί", ...(t.due_date?[`Έως ${fmtDate(t.due_date)}`]:[])]}]}));
+      return {kind:"lanes", maxLanes:12, lanes:[hand,...tl],
+        legend:[...SH.map((k,i)=>({name:SHIFT[k].split(" ")[0]+" βάρδια", color:TC_COLORS[i]})), {name:"Ανοιχτή εκκρεμότητα", color:TC_COLORS[6]}, {name:"Κλεισμένη", color:"#8a948e"}],
+        empty:"Καμία βάρδια ή εκκρεμότητα σε αυτό το διάστημα."};
+    }});
+  h.reload=((orig)=>()=>{ rows.reset(); return orig(); })(h.reload);
+  return h;
+}
+
+function chartIncidents(host){
+  const rows=tcFetcher(async()=>{ const { data, error } = await sb.from("incidents").select("title,kind,severity,unit_id,started_at,ended_at")
+    .eq("tenant_id",state.tenantId).limit(5000); if(error) throw error; return data||[]; });
+  const COL={emergency:TC_SEV.critical, major:TC_SEV.warning, minor:TC_COLORS[0]};
+  const h=timeChart(host,{key:"incidents", title:"Συμβάντα στον χρόνο", sub:"Μπάρα από την έναρξη ως τη λήξη · ανοιχτή μπάρα = σε εξέλιξη",
+    load: async ()=>{
+      const all=await rows(), lanes=[...state.units.map(u=>({key:u.id,name:u.name})), {key:"",name:"Όλη η μονάδα"}]
+        .map(l=>({name:l.name, items:all.filter(i=>(i.unit_id||"")===l.key).map(i=>({start:i.started_at, end:i.ended_at||null, color:COL[i.severity]||TC_COLORS[0],
+          title:i.title, lines:[`${INC_SEV[i.severity]||i.severity} · ${INC_KIND[i.kind]||i.kind}`, `Από ${fmtDateTime(i.started_at)}`, i.ended_at?`Έως ${fmtDateTime(i.ended_at)}`:"ΣΕ ΕΞΕΛΙΞΗ"]}))}));
+      return {kind:"lanes", lanes, legend:[{name:"⛔ "+INC_SEV.emergency,color:COL.emergency},{name:"⚠ "+INC_SEV.major,color:COL.major},{name:INC_SEV.minor,color:COL.minor}],
+        empty:"Κανένα συμβάν σε αυτό το διάστημα."};
+    }});
+  h.reload=((orig)=>()=>{ rows.reset(); return orig(); })(h.reload);
+  return h;
+}
+
+function chartMaintenance(host){
+  const rows=tcFetcher(async()=>{
+    const [p,l]=await Promise.all([
+      sb.from("maintenance_plans").select("id,task,unit_id,interval_hours").eq("tenant_id",state.tenantId).limit(500),
+      sb.from("maintenance_log").select("plan_id,done_on,engine_hours,notes").eq("tenant_id",state.tenantId).gte("done_on",tcSince()).limit(5000)]);
+    if(p.error) throw p.error; if(l.error) throw l.error; return {plans:p.data||[], log:l.data||[]}; });
+  const h=timeChart(host,{key:"maintenance", title:"Εργασίες συντήρησης στον χρόνο", sub:"Μία γραμμή ανά εργασία · κουκκίδα = εκτέλεση",
+    load: async ()=>{
+      const { plans, log } = await rows();
+      const lanes=plans.slice().sort((a,b)=>unitName(a.unit_id).localeCompare(unitName(b.unit_id),"el")||String(a.task).localeCompare(String(b.task),"el"))
+        .map(p=>({name:p.task, sub:unitName(p.unit_id), keep:true, items:log.filter(r=>r.plan_id===p.id).map(r=>({point:true, start:r.done_on, color:tcUnitColor(p.unit_id),
+          title:p.task, lines:[unitName(p.unit_id), `Έγινε ${fmtDate(r.done_on)}`, ...(r.engine_hours!=null?[`Ωρόμετρο ${fmtNum(r.engine_hours)} h`]:[]), ...(r.notes?[r.notes]:[]), `Κάθε ${fmtNum(p.interval_hours)} h λειτουργίας`]}))}));
+      return {kind:"lanes", lanes, legend:state.units.length>1?state.units.map(u=>({name:u.name,color:tcUnitColor(u.id)})):null,
+        empty:"Δεν υπάρχουν εργασίες συντήρησης. Πρόσθεσε από «＋ Εργασία»."};
+    }});
+  h.reload=((orig)=>()=>{ rows.reset(); return orig(); })(h.reload);
+  return h;
+}
+
 // Same rule as the alarm engine: outside the band = warning, beyond it by > 20 % of the band = critical.
 function rangeState(v,p){
   if(v==null || !p || (p.ideal_min==null && p.ideal_max==null)) return "na";
@@ -1961,7 +2481,9 @@ function renderBulk(){
     </div></div>
     <div class="panel"><h3>Μετρήσεις</h3><div class="body"><div id="b-grid"></div></div></div>
     <div style="display:flex;justify-content:flex-end;margin-top:16px">
-      <button class="btn primary" id="b-save">Αποθήκευση καταχώρησης</button></div>`;
+      <button class="btn primary" id="b-save">Αποθήκευση καταχώρησης</button></div>
+    <div id="lab-chart" style="margin-top:16px"></div>`;
+  chartLab($("#lab-chart"));
 
   const bu=$("#b-unit");
   if(!state.units.length) bu.append(el("option",{value:""},"— καμία μονάδα —"));
@@ -2698,7 +3220,9 @@ async function renderProduction(){
         ${canWrite()?`<button class="btn primary" id="pr-new">＋ Εγγραφή</button>`:""}
       </div></div>
     <div class="stats" id="pr-stats"></div>
+    <div id="pr-chart"></div>
     <div class="panel"><div class="body" id="pr-body"><div class="empty">Φόρτωση…</div></div></div>`;
+  chartProduction($("#pr-chart"));
   const pu=$("#pr-unit"); state.units.forEach(u=>pu.append(el("option",{value:u.id},u.name)));
   $("#pr-month").onchange=loadProduction; $("#pr-unit").onchange=loadProduction;
   $("#pr-xlsx").onclick=exportProductionXlsx;
@@ -2706,6 +3230,7 @@ async function renderProduction(){
   loadProduction();
 }
 async function loadProduction(){
+  tcReload("production");
   const m=$("#pr-month").value||logMonth(), unit=$("#pr-unit").value;
   const [y,mo]=m.split("-").map(Number);
   const from=new Date(Date.UTC(y,mo-1,1)).toISOString().slice(0,10);
@@ -2988,11 +3513,13 @@ async function renderFeeding(){
     </div></div>
     <div class="stats" id="pl-stats"></div>
     <div id="pl-warn"></div>
+    <div id="fl-chart"></div>
     <div class="panel"><h3 style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap">
         <span>Ημερολόγιο τροφοδοσίας</span>
         <span style="display:flex;gap:8px"><input class="input" id="fl-month" type="month" style="padding:6px 10px">
           <select class="input" id="fl-unit" style="padding:6px 10px"><option value="">Όλες οι μονάδες</option></select></span>
       </h3><div class="body" id="fl-body"><div class="empty">Φόρτωση…</div></div></div>`;
+  chartFeeding($("#fl-chart"));
   const pu=$("#pl-unit"); state.units.forEach(u=>pu.append(el("option",{value:u.id},u.name))); pu.value=P.unit_id;
   $("#pl-date").value=P.date;
   const fu=$("#fl-unit"); state.units.forEach(u=>fu.append(el("option",{value:u.id},u.name))); fu.value=FL.unit;
@@ -3217,6 +3744,7 @@ async function commitFeeding(){
   refreshAlertBadge(); loadFeedingLog(); loadPrev();
 }
 async function loadFeedingLog(){
+  tcReload("feeding");
   const FL=state.feedLog, T=state.tenantId, body=$("#fl-body"); if(!body) return;
   const { from, to } = monthRange(FL.month);
   let q=sb.from("feeding_daily").select("*").eq("tenant_id",T).gte("feed_date",from).lt("feed_date",to).order("feed_date",{ascending:false}).limit(1000);
@@ -3278,8 +3806,10 @@ async function renderDigestate(){
         ${canWrite()?`<button class="btn primary" id="dg-new">＋ Εγγραφή</button>`:""}
       </div></div>
     <div class="stats" id="dg-stats"></div>
+    <div id="dg-chart"></div>
     <div class="panel" style="margin-bottom:16px"><h3>Κινήσεις μήνα</h3><div class="body" id="dg-body"><div class="empty">Φόρτωση…</div></div></div>
     <div class="panel"><h3>Ισοζύγιο αζώτου ανά παραλήπτη / αγροτεμάχιο — έτος <span id="dg-year"></span></h3><div class="body" id="dg-ytd"></div></div>`;
+  chartDigestate($("#dg-chart"));
   const du=$("#dg-unit"); state.units.forEach(u=>du.append(el("option",{value:u.id},u.name))); du.value=DG.unit;
   $("#dg-month").value=DG.month;
   $("#dg-month").onchange=e=>{ DG.month=e.target.value||now.slice(0,7); loadDigestate(); };
@@ -3289,6 +3819,7 @@ async function renderDigestate(){
   loadDigestate();
 }
 async function loadDigestate(){
+  tcReload("digestate");
   const DG=state.digLog, T=state.tenantId, { from, to } = monthRange(DG.month), year=DG.month.slice(0,4);
   let q=sb.from("digestate").select("*").eq("tenant_id",T).gte("log_date",from).lt("log_date",to).order("log_date",{ascending:false}).limit(1000);
   if(DG.unit) q=q.eq("unit_id",DG.unit);
@@ -3445,9 +3976,11 @@ async function renderAlerts(){
       <div style="display:flex;gap:6px"><button class="btn sm ${AF==="open"?"primary":""}" data-af="open">Ενεργές</button>
         <button class="btn sm ${AF==="all"?"primary":""}" data-af="all">Ιστορικό</button></div></div>
     <div class="stats" id="al-stats"></div>
+    <div id="al-chart"></div>
     <div class="panel" style="margin-bottom:16px"><div class="body" id="al-body"><div class="empty">Φόρτωση…</div></div></div>
     ${isAdmin()?`<div class="panel"><h3>📧 Παραλήπτες email</h3><div class="body" id="al-recips"></div></div>`:""}`;
   $$("[data-af]").forEach(b=>b.onclick=()=>{ state.alertFilter=b.dataset.af; renderAlerts(); });
+  chartAlerts($("#al-chart"));
   const T=state.tenantId, weekAgo=new Date(Date.now()-7*864e5).toISOString();
   let q=sb.from("alerts").select("*,unit:units(name)").eq("tenant_id",T).order("updated_at",{ascending:false}).limit(200);
   if(AF==="open") q=q.is("resolved_at",null);
@@ -3581,7 +4114,8 @@ async function renderShift(){
           <div class="field" style="flex:0 0 auto;min-width:0"><button class="btn" id="tk-add">＋ Προσθήκη</button></div></div>`:""}
           <div id="sh-tasks"><div class="empty">Φόρτωση…</div></div></div></div>
     </div>
-    <div class="panel" style="margin-top:16px"><h3>Ημερολόγιο βάρδιας (14 ημέρες)</h3><div class="body" id="sh-log"><div class="empty">Φόρτωση…</div></div></div>`;
+    <div id="sh-chart" style="margin-top:16px"></div>
+    <div class="panel"><h3>Ημερολόγιο βάρδιας (14 ημέρες)</h3><div class="body" id="sh-log"><div class="empty">Φόρτωση…</div></div></div>`;
   await loadPeople();
   if(canWrite()){
     const upd=()=>{ S.date=$("#sh-date").value||S.date; S.shift=$("#sh-shift").value; loadShiftSummary(); };
@@ -3599,7 +4133,7 @@ async function renderShift(){
       if(error) return toast("Σφάλμα: "+error.message); $("#tk-title").value=""; toast("Προστέθηκε"); loadShiftTasks(); };
     loadShiftSummary();
   }
-  loadShiftTasks(); loadShiftLog();
+  loadShiftTasks(); loadShiftLog(); chartShift($("#sh-chart"));
 }
 async function loadShiftSummary(){
   const S=state.shiftForm, box=$("#sh-summary"); if(!box) return;
@@ -3624,6 +4158,7 @@ async function loadShiftSummary(){
     + (lines.length ? `<ul>${lines.map(l=>`<li>${esc(l)}</li>`).join("")}</ul>` : `<div>Καμία καταγεγραμμένη κίνηση σε αυτή τη βάρδια.</div>`);
 }
 async function loadShiftTasks(){
+  tcReload("shift");
   const box=$("#sh-tasks"); if(!box) return;
   const { data } = await sb.from("shift_tasks").select("*").eq("tenant_id",state.tenantId).is("done_at",null).order("created_at",{ascending:true}).limit(200);
   const list=data||[], today=localDate(), n=$("#sh-open-n"); if(n) n.textContent=`${list.length} ανοιχτές`;
@@ -3639,6 +4174,7 @@ async function loadShiftTasks(){
     if(error) return toast("Σφάλμα: "+error.message); toast("Ολοκληρώθηκε"); loadShiftTasks(); });
 }
 async function loadShiftLog(){
+  tcReload("shift");
   const box=$("#sh-log"); if(!box) return;
   const { data } = await sb.from("shift_log").select("*").eq("tenant_id",state.tenantId).gte("shift_date",daysAgoDate(14))
     .order("created_at",{ascending:false}).limit(200);
@@ -3654,8 +4190,10 @@ async function renderIncidents(){
       <div class="sub">Καταγραφή συμβάντων για ασφαλιστική & επιθεώρηση — σοβαρό ή έκτακτο συμβάν σε εξέλιξη βγάζει συναγερμό</div></div>
       ${canWrite()?`<button class="btn primary" id="inc-new">＋ Νέο συμβάν</button>`:""}</div>
     <div class="stats" id="inc-stats"></div>
+    <div id="inc-chart"></div>
     <div class="panel"><div class="body" id="inc-body"><div class="empty">Φόρτωση…</div></div></div>`;
   if(canWrite()) $("#inc-new").onclick=()=>incidentForm();
+  chartIncidents($("#inc-chart"));
   await loadPeople();
   const { data, error } = await sb.from("incidents").select("*").eq("tenant_id",state.tenantId).order("started_at",{ascending:false}).limit(500);
   const body=$("#inc-body"); if(!body) return;
@@ -3813,8 +4351,10 @@ async function renderMaintenance(){
       <div class="sub">Εργασίες ανά ώρες λειτουργίας — οι ώρες μετρούν αυτόματα από τις «Ώρες ΣΗΘ» της παραγωγής μετά την τελευταία εκτέλεση</div></div>
       ${isAdmin()?`<button class="btn primary" id="mt-new">＋ Εργασία</button>`:""}</div>
     <div class="panel" style="margin-bottom:16px"><div class="body" id="mt-body"><div class="empty">Φόρτωση…</div></div></div>
+    <div id="mt-chart"></div>
     <div class="panel"><h3>Ιστορικό εργασιών</h3><div class="body" id="mt-log"><div class="empty">Φόρτωση…</div></div></div>`;
   if(isAdmin()) $("#mt-new").onclick=()=>planForm();
+  chartMaintenance($("#mt-chart"));
   await loadPeople();
   const T=state.tenantId;
   const [{ data:st, error }, { data:log }] = await Promise.all([
@@ -4490,6 +5030,8 @@ window.go=go; window.state=state;   // used by inline back button
    and placeholders against a curated dictionary via a MutationObserver, so the
    render code stays untouched. Dynamic/interpolated values stay as-is. */
 const I18N = {
+  // time charts
+  "30 ημ.":"30 d", "90 ημ.":"90 d", "12 μήνες":"12 months", "Πίνακας":"Table", "Σύνολο":"Total", "Χωρίς καταχώρηση":"No entry", "Τροφοδοσία ανά ημέρα":"Feeding per day", "Τόνοι ανά υπόστρωμα — όπως καταχωρήθηκαν":"Tonnes per feedstock — as logged", "Παραγωγή στον χρόνο":"Production over time", "Ημερήσιες εγγραφές λειτουργίας ανά μονάδα":"Daily operation logs per unit", "Θερμοκρασία χωνευτή":"Digester temperature", "Αναλύσεις στον χρόνο":"Analyses over time", "Μία γραμμή ανά χωνευτή · πράσινη ζώνη = ιδανικό εύρος":"One line per digester · green band = ideal range", "Ιδανικό εύρος":"Ideal range", "Κανονικά ≥ 20 h (όριο συναγερμού)":"Normal ≥ 20 h (alarm limit)", "Απομάκρυνση χωνεύματος":"Digestate removal", "Τόνοι ανά προορισμό":"Tonnes per destination", "Συναγερμοί που άνοιξαν":"Alarms raised", "Πλήθος ανά ημέρα και σοβαρότητα":"Count per day and severity", "⛔ Κρίσιμοι":"⛔ Critical", "⚠ Προειδοποιήσεις":"⚠ Warnings", "Βάρδιες & εκκρεμότητες στον χρόνο":"Shifts & open items over time", "Κουκκίδα = παράδοση βάρδιας · μπάρα = εκκρεμότητα από το άνοιγμα ως το κλείσιμο":"Dot = shift hand-over · bar = open item from opening to closing", "Παραδόσεις βάρδιας":"Shift hand-overs", "Ανοιχτή εκκρεμότητα":"Open item", "Κλεισμένη":"Closed", "Πρωινή βάρδια":"Morning shift", "Απογευματινή βάρδια":"Afternoon shift", "Νυχτερινή βάρδια":"Night shift", "Συμβάντα στον χρόνο":"Incidents over time", "Μπάρα από την έναρξη ως τη λήξη · ανοιχτή μπάρα = σε εξέλιξη":"Bar from start to end · open bar = ongoing", "Εργασίες συντήρησης στον χρόνο":"Maintenance work over time", "Μία γραμμή ανά εργασία · κουκκίδα = εκτέλεση":"One row per task · dot = done", "Καμία καταχώρηση σε αυτό το διάστημα.":"No entries in this period.",
   // nav / chrome
   "Επισκόπηση":"Overview","Σήμερα":"Today","Δείγματα":"Samples","Μαζική καταχώρηση":"Bulk entry",
   "Reports":"Reports","Διαχείριση":"Management","Μονάδες":"Units","Παράμετροι":"Parameters",
