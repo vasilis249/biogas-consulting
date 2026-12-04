@@ -1345,6 +1345,10 @@ const CFG = {
 };
 
 let sb = null;                                   // supabase client
+// Where e-mail links (sign-up confirmation, password reset, login link) bring people back: this page,
+// without query or hash. Supabase only honours it if it is listed under Auth → URL Configuration.
+const APP_URL = location.origin + location.pathname;
+const AUTH_LINK_HASH = location.hash;              // read before supabase-js consumes it
 const state = {
   user: null, profile: null,
   tenants: [], tenantId: null,                   // active tenant (platform admin can switch)
@@ -1423,10 +1427,39 @@ function initClient(){
   return true;
 }
 
+// An expired or already used e-mail link comes back as #error=…&error_description=…
+function showAuthLinkError(){
+  const h=new URLSearchParams(AUTH_LINK_HASH.replace(/^#/,""));
+  if(!h.get("error") && !h.get("error_code")) return;
+  const expired=/expired|invalid/i.test(h.get("error_code")||"")||/expired|invalid/i.test(h.get("error_description")||"");
+  if(/error/.test(location.hash)) history.replaceState(null,"",APP_URL);
+  setMsg("#login-msg","err", expired
+    ? "Ο σύνδεσμος του email έχει λήξει ή έχει ήδη χρησιμοποιηθεί. Αν επιβεβαίωνες λογαριασμό, δοκίμασε απλώς να συνδεθείς· αλλιώς ζήτησε νέο σύνδεσμο."
+    : "Ο σύνδεσμος του email δεν ήταν έγκυρος: "+(h.get("error_description")||h.get("error")));
+}
+function newPasswordForm(){
+  const body=el("div");
+  body.innerHTML=`<p class="muted small">Όρισε νέο κωδικό για τον λογαριασμό σου.</p>
+    <div class="field"><label>Νέος κωδικός</label><input class="input" id="np-1" type="password" autocomplete="new-password"></div>
+    <div class="field"><label>Ξανά</label><input class="input" id="np-2" type="password" autocomplete="new-password"></div><div id="np-msg"></div>`;
+  modal("Νέος κωδικός", body, async close=>{
+    const a=$("#np-1").value, b=$("#np-2").value;
+    if(a.length<8) return $("#np-msg").innerHTML=`<div class="msg err">Τουλάχιστον 8 χαρακτήρες.</div>`;
+    if(a!==b) return $("#np-msg").innerHTML=`<div class="msg err">Οι δύο κωδικοί διαφέρουν.</div>`;
+    const { error } = await sb.auth.updateUser({ password:a });
+    if(error){ $("#np-msg").innerHTML=`<div class="msg err">${esc(friendlyErr(error.message))}</div>`; return; }
+    close(); toast("Ο κωδικός άλλαξε.");
+  },"Αποθήκευση");
+}
+
 async function boot(){
   if(!initClient()){ show("setup"); return; }
   const { data:{ session } } = await sb.auth.getSession();
-  sb.auth.onAuthStateChange((_e, s)=>{ if(!s) { state.user=null; show("login"); } });
+  sb.auth.onAuthStateChange((e, s)=>{
+    if(!s) { state.user=null; show("login"); }
+    if(e==="PASSWORD_RECOVERY") setTimeout(newPasswordForm, 0);   // came back from a reset e-mail
+  });
+  showAuthLinkError();
   if(session){ await afterAuth(session.user); }
   else show("login");
 }
@@ -4399,7 +4432,7 @@ $("#li-forgot").onclick=()=>{
     <div class="field"><label>Email</label><input class="input" id="fp-email" type="email" value="${esc($("#li-email").value.trim())}"></div><div id="fp-msg"></div>`;
   modal("Επαναφορά κωδικού", body, async close=>{
     const email=$("#fp-email").value.trim(); if(!email) return toast("Συμπλήρωσε email.");
-    const { error } = await sb.auth.resetPasswordForEmail(email, { redirectTo: location.href });
+    const { error } = await sb.auth.resetPasswordForEmail(email, { redirectTo: APP_URL });
     if(error){ $("#fp-msg").innerHTML=`<div class="msg err">${esc(friendlyErr(error.message))}</div>`; return; }
     close(); toast("Στάλθηκε email επαναφοράς κωδικού.");
   },"Αποστολή");
@@ -4415,7 +4448,7 @@ $("#li-otp").onclick=()=>{
   modal("Είσοδος με κωδικό email", body, async close=>{
     const email=$("#otp-email").value.trim(); if(!email) return toast("Συμπλήρωσε email.");
     if(!sent){
-      const { error } = await sb.auth.signInWithOtp({ email });
+      const { error } = await sb.auth.signInWithOtp({ email, options:{ emailRedirectTo: APP_URL } });
       if(error){ $("#otp-msg").innerHTML=`<div class="msg err">${esc(friendlyErr(error.message))}</div>`; return; }
       sent=true; $("#otp-step2").classList.remove("hidden");
       $("#otp-msg").innerHTML=`<div class="msg ok">Στάλθηκε κωδικός. Έλεγξε το email σου.</div>`;
@@ -4433,7 +4466,7 @@ $("#login-form").addEventListener("submit", async e=>{
   btn.disabled=true; setMsg("#login-msg","","");
   if(authMode==="signup"){
     btn.textContent="Δημιουργία…";
-    const { data, error } = await sb.auth.signUp({ email, password:pass });
+    const { data, error } = await sb.auth.signUp({ email, password:pass, options:{ emailRedirectTo: APP_URL } });
     btn.disabled=false; btn.textContent="Δημιουργία λογαριασμού";
     if(error) return setMsg("#login-msg","err", error.message);
     if(data.session){ await afterAuth(data.user); }

@@ -53,7 +53,7 @@ try {
     const r = await save(`https://supabase.com/dashboard/project/${ref}/settings/api`, jwt("anon"));
     assert.equal(r.url, `https://${ref}.supabase.co`); assert.equal(r.stored, `https://${ref}.supabase.co`);
   });
-  if (!hasLib) console.log("  - skipped 2 login checks: supabase-js not loaded (set SUPABASE_JS_FILE)");
+  if (!hasLib) console.log("  - skipped 3 login checks: supabase-js not loaded (set SUPABASE_JS_FILE)");
   else {
     await check("unreachable Supabase → plain-language message instead of «Failed to fetch»", async () => {
       await page.waitForSelector("#login:not(.hidden)", { timeout: 15000 });
@@ -65,6 +65,11 @@ try {
       await page.reload(); await page.waitForSelector("#login:not(.hidden)", { timeout: 15000 });
       await page.click("#li-reconf");
       assert.equal(await page.inputValue("#su-url"), `https://${ref}.supabase.co`);
+    });
+    await check("an expired e-mail link shows a plain message and the hash is cleaned", async () => {
+      await page.goto("about:blank"); await page.goto(pathToFileURL(path.join(work, "index.html")).href + "#error=access_denied&error_code=otp_expired&error_description=Email+link+is+invalid+or+has+expired");
+      await page.waitForFunction(() => /έχει λήξει/.test(document.querySelector("#login-msg").textContent), null, { timeout: 15000 });
+      assert.equal(await page.evaluate(() => location.hash), "");
     });
   }
   await check("bare project ref is accepted", async () => {

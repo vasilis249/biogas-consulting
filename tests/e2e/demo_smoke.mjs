@@ -455,7 +455,11 @@ const opsMwh = parseFloat((await page.$$eval(".stat", s => (s.find(x => x.queryS
   .replace(/[^\d.,]/g, "").replace(",", "."));
 check(Math.abs(opsMwh - sumKwh / 1000) < 0.06, `operations report: MWh = Σ daily logs (${opsMwh} vs ${(sumKwh / 1000).toFixed(1)})`);
 check((await page.$$("#or-units tbody tr")).length === 2 && /Ώρες πυρσού/.test(await page.textContent("#or-body")), "per-digester table with CHP & flare hours");
-check(/Trip ΣΗΘ/.test(await page.textContent("#or-body")) || opsMonth !== (await page.evaluate(() => localMonth())), "incidents of the month included");
+{ // every incident that started in the report month is listed (seed incidents are relative to today, so compare with the data)
+  const titles = await db(m => window.__BIOGAS_DEMO_DB__.incidents.filter(i => String(i.started_at).slice(0, 7) === m).map(i => i.title), opsMonth);
+  const orText = await page.textContent("#or-body");
+  check(titles.length > 0 && titles.every(t => orText.includes(t)), `incidents of the month included (${titles.length})`);
+}
 
 console.log("UI — plant view & digesters");
 await go("dashboard");
