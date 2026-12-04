@@ -556,6 +556,79 @@ await go("maintenance"); await waitFor(async () => (await page.$("#mt-chart .tc-
 const plans = await db(() => window.__BIOGAS_DEMO_DB__.maintenance_plans.length);
 check(await page.$$eval("#mt-chart .tc-lane", l => l.length) === plans, `maintenance: one lane per task (${plans})`);
 
+console.log("Edit & delete on every entry");
+const T0 = () => db(() => window.__BIOGAS_DEMO_DB__);
+const count = t => db(t => window.__BIOGAS_DEMO_DB__[t].length, t);
+const saveModal = async () => { await page.click(".modal .foot .btn.primary"); await sleep(500); };
+// shift hand-over
+await go("shift"); await waitFor(async () => (await page.$("#sh-log [data-sl-edit]")) !== null);
+const sl = await page.$eval("#sh-log [data-sl-edit]", b => b.dataset.slEdit);
+await page.click(`#sh-log [data-sl-edit="${sl}"]`); await sleep(300);
+await page.fill("#sle-body", "Διορθωμένη παράδοση: Χ2 υπό παρακολούθηση."); await saveModal();
+check(await db(id => window.__BIOGAS_DEMO_DB__.shift_log.find(e => e.id === id).body, sl) === "Διορθωμένη παράδοση: Χ2 υπό παρακολούθηση.", "shift hand-over edited");
+const nSl = await count("shift_log"); await page.click(`#sh-log [data-sl-del="${sl}"]`); await sleep(500);
+check(await count("shift_log") === nSl - 1 && dialogs.some(d => /Αρχείο ενεργειών/.test(d)), "shift hand-over deleted after a confirmation that names the audit log");
+// open task: edit → done → closed list → reopen → delete
+await waitFor(async () => (await page.$("#sh-tasks [data-tk-edit]")) !== null);
+const tk = await page.$eval("#sh-tasks [data-tk-edit]", b => b.dataset.tkEdit);
+await page.click(`#sh-tasks [data-tk-edit="${tk}"]`); await sleep(300);
+await page.fill("#tke-title", "Έλεγχος αναδευτήρα Χ1 — αλλαγή ρουλεμάν"); await page.selectOption("#tke-unit", "un1"); await saveModal();
+const tkRow = () => db(id => window.__BIOGAS_DEMO_DB__.shift_tasks.find(t => t.id === id), tk);
+check((await tkRow()).title === "Έλεγχος αναδευτήρα Χ1 — αλλαγή ρουλεμάν" && (await tkRow()).unit_id === "un1", "open task edited (title, digester)");
+await page.click(`#sh-tasks [data-done="${tk}"]`); await sleep(500);
+await waitFor(async () => (await page.$(`#sh-tasks .task-closed [data-reopen="${tk}"]`)) !== null);
+check((await page.$(`#sh-tasks .task-closed [data-reopen="${tk}"]`)) !== null, "closed tasks of the last 14 days listed");
+await page.click("#sh-tasks .task-closed summary"); await page.click(`#sh-tasks [data-reopen="${tk}"]`); await sleep(500);
+check((await tkRow()).done_at === null, "a closed task can be reopened");
+const nTk = await count("shift_tasks"); await page.click(`#sh-tasks [data-tk-del="${tk}"]`); await sleep(500);
+check(await count("shift_tasks") === nTk - 1, "task deleted");
+// incident: delete clears its alarm
+await go("incidents"); await waitFor(async () => (await page.$("#inc-body [data-idel]")) !== null);
+const openInc = await db(() => (window.__BIOGAS_DEMO_DB__.incidents.find(i => !i.ended_at && i.severity !== "minor") || {}).id);
+const delInc = openInc || await page.$eval("#inc-body [data-idel]", b => b.dataset.idel);
+await page.click(`#inc-body [data-idel="${delInc}"]`); await sleep(600);
+check(!(await db(id => window.__BIOGAS_DEMO_DB__.incidents.some(i => i.id === id), delInc)), "incident deleted");
+if (openInc) check(!(await openAlerts()).some(a => a.kind === "incident"), "deleting an ongoing incident clears its alarm");
+// maintenance log: edit the date → «τελευταία» follows; delete → recomputed
+await go("maintenance"); await waitFor(async () => (await page.$("#mt-log [data-ml-edit]")) !== null);
+const ml = await page.$eval("#mt-log [data-ml-edit]", b => b.dataset.mlEdit);
+const mlPlan = await db(id => window.__BIOGAS_DEMO_DB__.maintenance_log.find(l => l.id === id).plan_id, ml);
+await page.click(`#mt-log [data-ml-edit="${ml}"]`); await sleep(300);
+const newDone = await db(() => daysAgoDate(2)); await page.fill("#sf-date", newDone); await page.fill("#sf-h", "41400"); await saveModal();
+const lastDone = () => db(id => window.__BIOGAS_DEMO_DB__.maintenance_plans.find(p => p.id === id).last_done_on, mlPlan);
+check(await lastDone() === newDone, `maintenance record edited — plan «last done» follows (${newDone})`);
+await waitFor(async () => (await page.$(`#mt-log [data-ml-del="${ml}"]`)) !== null);
+await page.click(`#mt-log [data-ml-del="${ml}"]`); await sleep(600);
+const expLast = await db(id => window.__BIOGAS_DEMO_DB__.maintenance_log.filter(l => l.plan_id === id).map(l => l.done_on).sort().pop() || null, mlPlan);
+check(!(await db(id => window.__BIOGAS_DEMO_DB__.maintenance_log.some(l => l.id === id), ml)) && await lastDone() === expLast, "maintenance record deleted — «last done» recomputed");
+// sample: edit details (measurements follow the date), edit an analysis, delete the sample with its analyses
+await go("samples"); await waitFor(async () => (await page.$("#samples-body tbody tr")) !== null);
+await page.click("#samples-body tbody tr"); await sleep(700);
+const sid = await db(() => state.sample.id);
+await page.click("#btn-edit-sample"); await sleep(300);
+const sDate = await db(() => daysAgoDate(3)); await page.fill("#sx-date", sDate); await page.fill("#sx-notes", "Δείγμα από τον πυθμένα"); await saveModal();
+const sRow = await db(id => window.__BIOGAS_DEMO_DB__.samples.find(s => s.id === id), sid);
+const anDates = await db(id => [...new Set(window.__BIOGAS_DEMO_DB__.analyses.filter(a => a.sample_id === id).map(a => localDate(new Date(a.measured_at))))], sid);
+check(sRow.taken_at === sDate && sRow.notes === "Δείγμα από τον πυθμένα" && anDates.length <= 1 && (!anDates.length || anDates[0] === sDate), "sample edited; its measurements moved to the new date");
+if (await page.$("#an-body [data-an-edit]")) {
+  const an = await page.$eval("#an-body [data-an-edit]", b => b.dataset.anEdit);
+  await page.click(`#an-body [data-an-edit="${an}"]`); await sleep(300); await page.fill("#a-value", "7.45"); await saveModal();
+  check(await db(id => window.__BIOGAS_DEMO_DB__.analyses.find(a => a.id === id).value, an) === 7.45, "analysis value edited");
+}
+await page.click("#btn-del-sample"); await sleep(700);
+check(!(await db(id => window.__BIOGAS_DEMO_DB__.samples.some(s => s.id === id) || window.__BIOGAS_DEMO_DB__.analyses.some(a => a.sample_id === id), sid)), "sample deleted together with its analyses");
+// emergency card: a plant version can be reverted to the template
+const dupCard = await page.evaluate(async () => {
+  const own = window.__BIOGAS_DEMO_DB__.emergency_cards.some(c => c.tenant_id === state.tenantId && c.scenario === "gas_leak");
+  const r = await sb.from("emergency_cards").insert({ tenant_id: state.tenantId, scenario: "gas_leak", sort_order: 1, title: "Διαρροή βιοαερίου (μονάδας)", steps: "1. Βήμα μονάδας" });
+  return { own, err: r.error && r.error.code }; });
+check(!dupCard.own || dupCard.err === "23505", "one plant version per emergency scenario (unique, as in the database)");
+await go("emergency"); await waitFor(async () => (await page.$("#em-cards [data-cardreset]")) !== null);
+await page.click('#em-cards details[data-scenario="gas_leak"] summary'); await page.click("#em-cards [data-cardreset]"); await sleep(500);
+check(!(await db(() => window.__BIOGAS_DEMO_DB__.emergency_cards.some(c => c.tenant_id && c.scenario === "gas_leak"))), "plant version of an emergency card reverted to the template");
+await go("feeding"); await waitFor(async () => (await page.$("#fl-body [data-open]")) !== null);
+check(/Επεξεργασία/.test(await page.$eval("#fl-body [data-open]", b => b.textContent)), "feeding days: «✎ Επεξεργασία» and ✕ on every day");
+
 console.log("English & mobile");
 await page.evaluate(() => localStorage.setItem("lp-lang", "en"));
 await page.reload({ waitUntil: "load" });

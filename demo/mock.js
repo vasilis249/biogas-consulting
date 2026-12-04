@@ -516,7 +516,8 @@
     ["production_digester_temp_check", r => r.digester_temp_c == null || (r.digester_temp_c >= 0 && r.digester_temp_c <= 80)],
     ...["feedstock_t", "biogas_m3", "kwh_el", "kwh_th"].map(k => ["production_" + k + "_check", r => r[k] == null || r[k] >= 0]),
   ] };
-  const UNIQUE = { production: ["production_unit_day_key", ["unit_id", "log_date"]], feeding_notes: ["feeding_notes_unit_day_key", ["unit_id", "feed_date"]] };
+  const UNIQUE = { production: ["production_unit_day_key", ["unit_id", "log_date"]], feeding_notes: ["feeding_notes_unit_day_key", ["unit_id", "feed_date"]],
+    emergency_cards: ["emergency_cards_tenant_scenario_key", ["tenant_id", "scenario"]] };
   function violates(t, rows, others) {
     for (const r of rows) for (const [name, ok] of (CHECKS[t] || []))
       if (!ok(r)) return { code: "23514", message: `new row for relation "${t}" violates check constraint "${name}"` };
@@ -551,6 +552,10 @@
       if (t === "feedstocks" && gone.some(f => DB.feeding.some(x => x.feedstock_id === f.id)))
         return { data: null, error: { code: "23503", message: "update or delete on table \"feedstocks\" violates foreign key constraint" } };
       DB[t] = rows.filter(r => !st.filters.every(f => f(r))); afterWrite(t, gone, [], at);
+      // ON DELETE CASCADE, as in db/schema.sql (children go through afterWrite so alarms re-evaluate)
+      const CASCADE = { samples: [["analyses", "sample_id"], ["files", "sample_id"]], maintenance_plans: [["maintenance_log", "plan_id"]] };
+      (CASCADE[t] || []).forEach(([ct, fk]) => { const ids = new Set(gone.map(r => r.id)), kids = (DB[ct] || []).filter(r => ids.has(r[fk]));
+        if (kids.length) { DB[ct] = DB[ct].filter(r => !ids.has(r[fk])); afterWrite(ct, kids, [], at); } });
       return { data: null, error: null };
     }
     let out = rows.filter(r => st.filters.every(f => f(r)));

@@ -34,6 +34,7 @@
   .btn.ghost{border-color:transparent;background:transparent}
   .btn.sm{padding:6px 10px;font-size:13px}
   .btn.danger{color:var(--high);border-color:#ecc9c4}
+  .row-act{display:inline-flex;gap:4px;align-items:center;justify-content:flex-end}
   .btn:disabled{opacity:.5;cursor:not-allowed}
   .field{display:flex;flex-direction:column;gap:5px;margin-bottom:14px}
   .field label{font-size:13px;font-weight:600;color:var(--muted)}
@@ -1251,7 +1252,8 @@
     ["production_digester_temp_check", r => r.digester_temp_c == null || (r.digester_temp_c >= 0 && r.digester_temp_c <= 80)],
     ...["feedstock_t", "biogas_m3", "kwh_el", "kwh_th"].map(k => ["production_" + k + "_check", r => r[k] == null || r[k] >= 0]),
   ] };
-  const UNIQUE = { production: ["production_unit_day_key", ["unit_id", "log_date"]], feeding_notes: ["feeding_notes_unit_day_key", ["unit_id", "feed_date"]] };
+  const UNIQUE = { production: ["production_unit_day_key", ["unit_id", "log_date"]], feeding_notes: ["feeding_notes_unit_day_key", ["unit_id", "feed_date"]],
+    emergency_cards: ["emergency_cards_tenant_scenario_key", ["tenant_id", "scenario"]] };
   function violates(t, rows, others) {
     for (const r of rows) for (const [name, ok] of (CHECKS[t] || []))
       if (!ok(r)) return { code: "23514", message: `new row for relation "${t}" violates check constraint "${name}"` };
@@ -1286,6 +1288,10 @@
       if (t === "feedstocks" && gone.some(f => DB.feeding.some(x => x.feedstock_id === f.id)))
         return { data: null, error: { code: "23503", message: "update or delete on table \"feedstocks\" violates foreign key constraint" } };
       DB[t] = rows.filter(r => !st.filters.every(f => f(r))); afterWrite(t, gone, [], at);
+      // ON DELETE CASCADE, as in db/schema.sql (children go through afterWrite so alarms re-evaluate)
+      const CASCADE = { samples: [["analyses", "sample_id"], ["files", "sample_id"]], maintenance_plans: [["maintenance_log", "plan_id"]] };
+      (CASCADE[t] || []).forEach(([ct, fk]) => { const ids = new Set(gone.map(r => r.id)), kids = (DB[ct] || []).filter(r => ids.has(r[fk]));
+        if (kids.length) { DB[ct] = DB[ct].filter(r => !ids.has(r[fk])); afterWrite(ct, kids, [], at); } });
       return { data: null, error: null };
     }
     let out = rows.filter(r => st.filters.every(f => f(r)));
@@ -2376,6 +2382,15 @@ async function loadSamples(){
   ) : `<div class="empty">Κανένα δείγμα. ${canWrite()?"Πάτησε «Νέο δείγμα».":""}</div>`;
 }
 
+/* ---- edit / delete in every list: the same two buttons and the same confirmation everywhere ---- */
+const rowActs=(kind,id,o={})=>`<span class="row-act">${o.edit===false?"":`<button type="button" class="btn ghost sm" data-${kind}-edit="${esc(id)}" title="Επεξεργασία" aria-label="Επεξεργασία">✎</button>`}${o.del===false?"":`<button type="button" class="btn ghost sm danger" data-${kind}-del="${esc(id)}" title="Διαγραφή" aria-label="Διαγραφή">✕</button>`}</span>`;
+async function deleteRow(table, id, what, after){
+  if(!confirm(`Διαγραφή: ${what};\n\nΗ διαγραφή καταγράφεται στο Αρχείο ενεργειών.`)) return false;
+  const { error } = await sb.from(table).delete().eq("id",id);
+  if(error){ toast("Σφάλμα: "+error.message); return false; }
+  toast("Διαγράφηκε"); refreshAlertBadge(); if(after) await after(); return true;
+}
+
 /* ============================ Sample detail ============================ */
 async function openSample(id){
   const { data:s } = await sb.from("samples").select("*,unit:units(name)").eq("id",id).single();
@@ -2391,7 +2406,8 @@ async function openSample(id){
         <h1 class="page-title" style="margin-top:8px">Δείγμα ${esc(s.code||"—")}</h1>
         <div class="sub">${esc(s.unit?.name||"—")} · ${SAMPLE_KIND[s.kind]||s.kind} · ${fmtDate(s.taken_at)} · <span class="badge st">${STATUS[s.status]||s.status}</span></div>
       </div>
-      ${canWrite()?`<button class="btn primary" id="btn-add-an">＋ Προσθήκη ανάλυσης</button>`:""}
+      ${canWrite()?`<div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn" id="btn-edit-sample">✎ Στοιχεία δείγματος</button>
+        <button class="btn danger" id="btn-del-sample">✕ Διαγραφή δείγματος</button><button class="btn primary" id="btn-add-an">＋ Προσθήκη ανάλυσης</button></div>`:""}
     </div>
     ${s.notes?`<div class="panel" style="margin-bottom:16px"><div class="body" style="padding:14px 18px"><b class="small muted">Σημειώσεις:</b> ${esc(s.notes)}</div></div>`:""}
     <div class="panel" style="margin-bottom:16px"><h3>Αναλύσεις</h3><div class="body" id="an-body"></div></div>
@@ -2399,7 +2415,8 @@ async function openSample(id){
         <span>Αρχεία & φωτογραφίες</span>
         ${canWrite()?`<label class="btn sm primary" style="margin:-4px 0">＋ Μεταφόρτωση<input type="file" id="file-input" style="display:none"></label>`:""}
       </h3><div class="body" id="files-body"><div class="empty">Φόρτωση…</div></div></div>`;
-  if(canWrite()) $("#btn-add-an").onclick=()=>analysisForm(s);
+  if(canWrite()){ $("#btn-add-an").onclick=()=>analysisForm(s); $("#btn-edit-sample").onclick=()=>sampleForm(s);
+    $("#btn-del-sample").onclick=()=>deleteSample(s,(an||[]).length); }
   if(canWrite()) $("#file-input").onchange=e=>uploadFile(s, e.target.files[0]);
   renderAnalyses(an||[]);
   loadFiles(s);
@@ -2459,15 +2476,12 @@ function renderAnalyses(an){
       const p=a.parameter||{}, st=rangeOf(a.value,p);
       const ideal=(p.ideal_min!=null||p.ideal_max!=null)?`<span class="ideal">${p.ideal_min??"−∞"} – ${p.ideal_max??"+∞"}</span>`:"—";
       return [esc(p.label_el||p.code||"—"), `<b>${esc(a.value)}</b> ${esc(a.unit||"")}`, ideal, rangeBadge(st), esc(a.method||"—"),
-        canWrite()?`<button class="btn ghost sm danger" data-del="${a.id}">✕</button>`:""];
+        canWrite()?rowActs("an",a.id):""];
     })
   );
-  $$("#an-body [data-del]").forEach(b=>b.onclick=async()=>{
-    if(!confirm("Διαγραφή ανάλυσης;"))return;
-    const {error}=await sb.from("analyses").delete().eq("id",b.dataset.del);
-    if(error)return toast("Σφάλμα: "+error.message);
-    toast("Διαγράφηκε"); refreshAlertBadge(); openSample(state.sample.id);
-  });
+  $$("#an-body [data-an-edit]").forEach(b=>b.onclick=()=>analysisForm(state.sample, an.find(a=>a.id===b.dataset.anEdit)));
+  $$("#an-body [data-an-del]").forEach(b=>b.onclick=()=>{ const a=an.find(x=>x.id===b.dataset.anDel)||{}, p=a.parameter||{};
+    deleteRow("analyses", b.dataset.anDel, `ανάλυση ${p.label_el||p.code||""} = ${a.value}`, ()=>openSample(state.sample.id)); });
 }
 
 /* ============================ Bulk entry ============================ */
@@ -2579,7 +2593,37 @@ function sampleForm(){
   });
 }
 
-function analysisForm(sample){
+function sampleForm(s){
+  const body=el("div");
+  body.innerHTML=`<div class="row"><div class="field"><label>Κωδικός</label><input class="input" id="sx-code" value="${esc(s.code||"")}"></div>
+      <div class="field"><label>Ημερομηνία δειγματοληψίας</label><input class="input" id="sx-date" type="date" max="${localDate()}" value="${esc(s.taken_at||"")}"></div></div>
+    <div class="row"><div class="field"><label>Μονάδα / χωνευτής</label><select class="input" id="sx-unit"><option value="">—</option>${state.units.map(u=>`<option value="${u.id}"${s.unit_id===u.id?" selected":""}>${esc(u.name)}</option>`).join("")}</select></div>
+      <div class="field"><label>Τύπος</label><select class="input" id="sx-kind">${Object.entries(SAMPLE_KIND).map(([k,l])=>`<option value="${k}"${s.kind===k?" selected":""}>${esc(l)}</option>`).join("")}</select></div></div>
+    <div class="row"><div class="field"><label>Κατάσταση</label><select class="input" id="sx-status">${Object.entries(STATUS).map(([k,l])=>`<option value="${k}"${s.status===k?" selected":""}>${esc(l)}</option>`).join("")}</select></div>
+      <div class="field"><label>Δειγματολήπτης</label><input class="input" id="sx-by" value="${esc(s.taken_by||"")}"></div></div>
+    <div class="field"><label>Σημειώσεις</label><textarea class="input" id="sx-notes" rows="2">${esc(s.notes||"")}</textarea></div>`;
+  modal("Στοιχεία δείγματος", body, async close=>{
+    const payload={code:$("#sx-code").value.trim()||null, taken_at:$("#sx-date").value||null, unit_id:$("#sx-unit").value||null, kind:$("#sx-kind").value,
+      status:$("#sx-status").value, taken_by:$("#sx-by").value.trim()||null, notes:$("#sx-notes").value.trim()||null};
+    if(!payload.taken_at) return toast("Συμπλήρωσε ημερομηνία δειγματοληψίας.");
+    const { error } = await sb.from("samples").update(payload).eq("id",s.id);
+    if(error) return toast("Σφάλμα: "+error.message);
+    // the measurements are dated on the sample day — keep them on it (trends and alarms follow)
+    if(payload.taken_at!==s.taken_at){ const { error:e2 } = await sb.from("analyses").update({measured_at:sampleMeasuredAt(payload.taken_at)}).eq("sample_id",s.id);
+      if(e2) toast("Το δείγμα αποθηκεύτηκε, αλλά όχι η ημερομηνία των μετρήσεων: "+e2.message); }
+    close(); toast("Αποθηκεύτηκε"); refreshAlertBadge(); openSample(s.id);
+  });
+}
+async function deleteSample(s, nAn){
+  const { data:fl } = await sb.from("files").select("storage_path").eq("sample_id",s.id);
+  const files=fl||[];
+  if(!confirm(`Διαγραφή του δείγματος ${s.code||""} (${fmtDate(s.taken_at)}) μαζί με ${nAn} ${nAn===1?"ανάλυση":"αναλύσεις"}${files.length?` και ${files.length} αρχεία`:""};\n\nΗ διαγραφή καταγράφεται στο Αρχείο ενεργειών.`)) return;
+  const { error } = await sb.from("samples").delete().eq("id",s.id);
+  if(error) return toast("Σφάλμα: "+error.message);
+  if(files.length) await sb.storage.from("attachments").remove(files.map(f=>f.storage_path).filter(Boolean));
+  toast("Το δείγμα διαγράφηκε"); refreshAlertBadge(); state.sample=null; go("samples");
+}
+function analysisForm(sample, a){
   const body=el("div");
   body.innerHTML = `
     <div class="field"><label>Παράμετρος</label><select class="input" id="a-param">${
@@ -2591,8 +2635,12 @@ function analysisForm(sample){
     <div class="field"><label>Μέθοδος (προαιρετικό)</label><input class="input" id="a-method"></div>`;
   const psel=body.querySelector("#a-param");
   psel.onchange=()=>{ body.querySelector("#a-unit").value=psel.selectedOptions[0].dataset.unit||""; };
-  modal("Προσθήκη ανάλυσης", body, async close=>{
+  if(a){ psel.value=a.parameter_id; body.querySelector("#a-value").value=a.value; body.querySelector("#a-unit").value=a.unit||""; body.querySelector("#a-method").value=a.method||""; }
+  modal(a?"Επεξεργασία ανάλυσης":"Προσθήκη ανάλυσης", body, async close=>{
     const v=$("#a-value").value.trim(); if(v==="") return toast("Συμπλήρωσε τιμή.");
+    if(a){ const { error } = await sb.from("analyses").update({parameter_id:$("#a-param").value, value:Number(v), unit:$("#a-unit").value.trim()||null,
+        method:$("#a-method").value.trim()||null}).eq("id",a.id);
+      if(error) return toast("Σφάλμα: "+error.message); close(); toast("Αποθηκεύτηκε"); refreshAlertBadge(); openSample(sample.id); return; }
     const { error } = await sb.from("analyses").insert({
       tenant_id:state.tenantId, sample_id:sample.id, parameter_id:$("#a-param").value,
       value:Number(v), unit:$("#a-unit").value.trim()||null, method:$("#a-method").value.trim()||null,
@@ -3776,7 +3824,7 @@ async function loadFeedingLog(){
         d.hrt!=null ? stBadge(hrtState(+d.hrt),Number(d.hrt).toFixed(0)) : "—",
         fmtNum(Math.round(d.ch4_expected_m3)), act!=null ? fmtNum(Math.round(act)) : "—",
         eff!=null ? stBadge(effState(eff),Math.round(eff)+"%") : "—", fmtNum(Math.round(d.cost_eur)),
-        `<span style="display:flex;gap:6px;justify-content:flex-end"><button class="btn ghost sm" data-open="${d.unit_id}|${d.feed_date}">Άνοιγμα</button>${canWrite()?`<button class="btn ghost sm danger" data-delday="${d.unit_id}|${d.feed_date}">✕</button>`:""}</span>`];
+        `<span style="display:flex;gap:6px;justify-content:flex-end"><button class="btn ghost sm" data-open="${d.unit_id}|${d.feed_date}" title="Άνοιγμα στον σχεδιασμό για αλλαγή">✎ Επεξεργασία</button>${canWrite()?`<button class="btn ghost sm danger" data-delday="${d.unit_id}|${d.feed_date}" title="Διαγραφή" aria-label="Διαγραφή">✕</button>`:""}</span>`];
     })) : `<div class="empty">Καμία τροφοδοσία για ${esc(FL.month)}.</div>`;
   body.querySelectorAll("[data-open]").forEach(b=>b.onclick=()=>{ const [u,d]=b.dataset.open.split("|"); openFeedingDay(u,d); });
   body.querySelectorAll("[data-delday]").forEach(b=>b.onclick=async()=>{
@@ -4167,18 +4215,42 @@ async function loadShiftSummary(){
 async function loadShiftTasks(){
   tcReload("shift");
   const box=$("#sh-tasks"); if(!box) return;
-  const { data } = await sb.from("shift_tasks").select("*").eq("tenant_id",state.tenantId).is("done_at",null).order("created_at",{ascending:true}).limit(200);
+  const [{ data }, { data:closed }] = await Promise.all([
+    sb.from("shift_tasks").select("*").eq("tenant_id",state.tenantId).is("done_at",null).order("created_at",{ascending:true}).limit(200),
+    sb.from("shift_tasks").select("*").eq("tenant_id",state.tenantId).gte("done_at",new Date(Date.now()-14*864e5).toISOString()).order("done_at",{ascending:false}).limit(100)]);
   const list=data||[], today=localDate(), n=$("#sh-open-n"); if(n) n.textContent=`${list.length} ανοιχτές`;
   box.innerHTML = list.length ? `<ul class="task-list">${list.map(t=>{ const late=t.due_date&&t.due_date<today, dueToday=t.due_date===today;
       return `<li data-task="${t.id}"><div><b>${esc(t.title)}</b>${t.unit_id?` <span class="badge st">${esc(unitName(t.unit_id))}</span>`:""}
         ${late?`<span class="badge high">εκπρόθεσμο ${fmtDate(t.due_date)}</span>`:dueToday?`<span class="badge warnb">σήμερα</span>`:t.due_date?`<span class="badge st">έως ${fmtDate(t.due_date)}</span>`:""}
         <div class="small muted">${esc(personName(t.created_by))} · ${fmtDateTime(t.created_at)} — εκκρεμεί ${fmtDuration(Date.now()-new Date(t.created_at))}</div></div>
-        ${canWrite()?`<button class="btn sm" data-done="${t.id}">✓ Έγινε</button>`:""}</li>`; }).join("")}</ul>`
+        ${canWrite()?`<span class="row-act"><button class="btn sm" data-done="${t.id}">✓ Έγινε</button>${rowActs("tk",t.id)}</span>`:""}</li>`; }).join("")}</ul>`
     : `<div class="empty" style="padding:14px">Καμία ανοιχτή εκκρεμότητα ✓</div>`;
+  const cl=closed||[];
+  if(cl.length) box.insertAdjacentHTML("beforeend", `<details class="task-closed"><summary>Κλεισμένες τις τελευταίες 14 ημέρες · ${cl.length}</summary>
+    <ul class="task-list">${cl.map(t=>`<li data-task="${t.id}"><div><b>${esc(t.title)}</b>${t.unit_id?` <span class="badge st">${esc(unitName(t.unit_id))}</span>`:""}
+      <div class="small muted">✓ ${esc(personName(t.done_by))} · ${fmtDateTime(t.done_at)}${t.done_note?" — "+esc(t.done_note):""}</div></div>
+      ${canWrite()?`<span class="row-act"><button class="btn ghost sm" data-reopen="${t.id}" title="Άνοιγμα ξανά">↺ Ξανά ανοιχτή</button>${rowActs("tk",t.id,{edit:false})}</span>`:""}</li>`).join("")}</ul></details>`);
+  const all=[...list,...cl], byId=id=>all.find(t=>t.id===id);
+  box.querySelectorAll("[data-tk-edit]").forEach(b=>b.onclick=()=>taskForm(byId(b.dataset.tkEdit)));
+  box.querySelectorAll("[data-tk-del]").forEach(b=>b.onclick=()=>deleteRow("shift_tasks", b.dataset.tkDel, `εκκρεμότητα «${byId(b.dataset.tkDel).title}»`, loadShiftTasks));
+  box.querySelectorAll("[data-reopen]").forEach(b=>b.onclick=async()=>{
+    const { error } = await sb.from("shift_tasks").update({done_at:null, done_by:null, done_note:null}).eq("id",b.dataset.reopen);
+    if(error) return toast("Σφάλμα: "+error.message); toast("Άνοιξε ξανά"); loadShiftTasks(); });
   box.querySelectorAll("[data-done]").forEach(b=>b.onclick=async()=>{
     const note=prompt("Σημείωση ολοκλήρωσης (προαιρετικά):",""); if(note===null) return;
     const { error } = await sb.from("shift_tasks").update({done_at:new Date().toISOString(), done_by:state.profile.id, done_note:note.trim()||null}).eq("id",b.dataset.done);
     if(error) return toast("Σφάλμα: "+error.message); toast("Ολοκληρώθηκε"); loadShiftTasks(); });
+}
+function taskForm(t){
+  const body=el("div");
+  body.innerHTML=`<div class="field"><label>Εκκρεμότητα</label><input class="input" id="tke-title" value="${esc(t.title)}"></div>
+    <div class="row"><div class="field"><label>Χωνευτής</label><select class="input" id="tke-unit"><option value="">Όλη η μονάδα</option>${state.units.map(u=>`<option value="${u.id}"${t.unit_id===u.id?" selected":""}>${esc(u.name)}</option>`).join("")}</select></div>
+      <div class="field"><label>Έως</label><input class="input" id="tke-due" type="date" value="${esc(t.due_date||"")}"></div></div>`;
+  modal("Επεξεργασία εκκρεμότητας", body, async close=>{
+    const payload={title:$("#tke-title").value.trim(), unit_id:$("#tke-unit").value||null, due_date:$("#tke-due").value||null};
+    if(!payload.title) return toast("Συμπλήρωσε την εκκρεμότητα.");
+    const { error } = await sb.from("shift_tasks").update(payload).eq("id",t.id);
+    if(error) return toast("Σφάλμα: "+error.message); close(); toast("Αποθηκεύτηκε"); loadShiftTasks(); });
 }
 async function loadShiftLog(){
   tcReload("shift");
@@ -4186,8 +4258,23 @@ async function loadShiftLog(){
   const { data } = await sb.from("shift_log").select("*").eq("tenant_id",state.tenantId).gte("shift_date",daysAgoDate(14))
     .order("created_at",{ascending:false}).limit(200);
   box.innerHTML = (data||[]).length ? `<div class="shift-log">${data.map(e=>`<article class="shift-entry"><header><b>${fmtDate(e.shift_date)} · ${SHIFT[e.shift]||e.shift}</b>
-      <span class="small muted">${esc(personName(e.created_by))} · ${fmtDateTime(e.created_at)}</span></header><div class="pre">${esc(e.body)}</div></article>`).join("")}</div>`
+      <span class="small muted">${esc(personName(e.created_by))} · ${fmtDateTime(e.created_at)}</span>${canWrite()?rowActs("sl",e.id):""}</header><div class="pre">${esc(e.body)}</div></article>`).join("")}</div>`
     : `<div class="empty">Καμία παράδοση τις τελευταίες 14 ημέρες.</div>`;
+  const byId=id=>(data||[]).find(e=>e.id===id);
+  box.querySelectorAll("[data-sl-edit]").forEach(b=>b.onclick=()=>shiftLogForm(byId(b.dataset.slEdit)));
+  box.querySelectorAll("[data-sl-del]").forEach(b=>b.onclick=()=>{ const e=byId(b.dataset.slDel);
+    deleteRow("shift_log", e.id, `παράδοση βάρδιας ${fmtDate(e.shift_date)} · ${SHIFT[e.shift]||e.shift}`, loadShiftLog); });
+}
+function shiftLogForm(e){
+  const body=el("div");
+  body.innerHTML=`<div class="row"><div class="field"><label>Ημερομηνία</label><input class="input" id="sle-date" type="date" max="${localDate()}" value="${esc(e.shift_date)}"></div>
+      <div class="field"><label>Βάρδια</label><select class="input" id="sle-shift">${Object.entries(SHIFT).map(([k,l])=>`<option value="${k}"${e.shift===k?" selected":""}>${esc(l)}</option>`).join("")}</select></div></div>
+    <div class="field"><label>Τι παραδίδεις</label><textarea class="input" id="sle-body" rows="8">${esc(e.body)}</textarea></div>`;
+  modal("Επεξεργασία παράδοσης βάρδιας", body, async close=>{
+    const payload={shift_date:$("#sle-date").value, shift:$("#sle-shift").value, body:$("#sle-body").value.trim()};
+    if(!payload.shift_date||!payload.body) return toast("Συμπλήρωσε ημερομηνία και κείμενο.");
+    const { error } = await sb.from("shift_log").update(payload).eq("id",e.id);
+    if(error) return toast("Σφάλμα: "+error.message); close(); toast("Αποθηκεύτηκε"); loadShiftLog(); });
 }
 
 // ------------------------------------------------------------- Συμβάντα --
@@ -4213,10 +4300,14 @@ async function renderIncidents(){
   body.innerHTML = rows.length ? table(["Έναρξη","Χωνευτής","Τύπος","Σοβαρότητα","Τίτλος","Διάρκεια",""],
     rows.map(i=>[fmtDateTime(i.started_at), esc(i.unit_id?unitName(i.unit_id):"—"), esc(INC_KIND[i.kind]||i.kind), incSevBadge(i.severity),
       `<div class="cell-wrap">${esc(i.title)}</div>`, i.ended_at ? fmtDuration(new Date(i.ended_at)-new Date(i.started_at)) : `<span class="badge high">σε εξέλιξη</span>`,
-      `<span style="display:flex;gap:6px;justify-content:flex-end">${canWrite()?`<button class="btn ghost sm" data-iedit="${i.id}">✎</button>`:""}<button class="btn ghost sm" data-irep="${i.id}" title="Αναφορά για εκτύπωση / PDF">🖨</button></span>`]))
+      `<span style="display:flex;gap:6px;justify-content:flex-end">${canWrite()?`<button class="btn ghost sm" data-iedit="${i.id}" title="Επεξεργασία" aria-label="Επεξεργασία">✎</button><button class="btn ghost sm danger" data-idel="${i.id}" title="Διαγραφή" aria-label="Διαγραφή">✕</button>`:""}<button class="btn ghost sm" data-irep="${i.id}" title="Αναφορά για εκτύπωση / PDF">🖨</button></span>`]))
     : `<div class="empty">Δεν έχουν καταγραφεί συμβάντα.</div>`;
   body.querySelectorAll("[data-iedit]").forEach(b=>b.onclick=()=>incidentForm(rows.find(i=>i.id===b.dataset.iedit)));
   body.querySelectorAll("[data-irep]").forEach(b=>b.onclick=()=>incidentReport(rows.find(i=>i.id===b.dataset.irep)));
+  body.querySelectorAll("[data-idel]").forEach(b=>b.onclick=async()=>{ const i=rows.find(x=>x.id===b.dataset.idel);
+    if(await deleteRow("incidents", i.id, `συμβάν «${i.title}» (${fmtDateTime(i.started_at)})`) ){
+      if(i.photo_path) await sb.storage.from("attachments").remove([i.photo_path]);
+      renderIncidents(); } });
 }
 function incidentForm(i, preset){
   const isEdit=!!(i&&i.id), v=k=>(i&&i[k]!=null)?i[k]:(preset&&preset[k]!=null?preset[k]:""), body=el("div");
@@ -4311,15 +4402,17 @@ async function renderEmergency(){
   box.querySelectorAll("[data-cdel]").forEach(b=>b.onclick=async()=>{ if(!confirm("Διαγραφή επαφής;")) return;
     const { error } = await sb.from("contacts").delete().eq("id",b.dataset.cdel); if(error) return toast("Σφάλμα: "+error.message); renderEmergency(); });
   // effective cards: the tenant's own version replaces the global template of the same scenario
-  const by={}; (cards||[]).forEach(c=>{ if(!by[c.scenario]||c.tenant_id) by[c.scenario]=c; });
+  const by={}, hasGlobal=new Set((cards||[]).filter(c=>!c.tenant_id).map(c=>c.scenario)); (cards||[]).forEach(c=>{ if(!by[c.scenario]||c.tenant_id) by[c.scenario]=c; });
   const list=Object.values(by).sort((a,b)=>a.sort_order-b.sort_order);
   $("#em-cards").innerHTML = list.map(c=>`<details class="em-card" data-scenario="${esc(c.scenario)}"><summary><b>${esc(c.title)}</b>
       ${c.tenant_id?`<span class="badge ok">της μονάδας</span>`:`<span class="badge st">πρότυπο</span>`}</summary>
       <ol>${String(c.steps).split("\n").filter(s=>s.trim()).map(s=>`<li>${esc(s)}</li>`).join("")}</ol>
       ${!c.tenant_id?`<p class="small muted">Γενικό πρότυπο — ο διαχειριστής το προσαρμόζει στο εγκεκριμένο σχέδιο έκτακτης ανάγκης της μονάδας.</p>`:""}
-      ${isAdmin()?`<button class="btn sm" data-card="${esc(c.scenario)}">${c.tenant_id?"✎ Επεξεργασία":"Προσαρμογή"}</button>`:""}</details>`).join("")
+      ${isAdmin()?`<span class="row-act"><button class="btn sm" data-card="${esc(c.scenario)}">${c.tenant_id?"✎ Επεξεργασία":"Προσαρμογή"}</button>${c.tenant_id?`<button class="btn ghost sm danger" data-cardreset="${esc(c.id)}">${hasGlobal.has(c.scenario)?"↺ Επαναφορά προτύπου":"✕ Διαγραφή"}</button>`:""}</span>`:""}</details>`).join("")
     || `<div class="empty">Δεν υπάρχουν κάρτες — τρέξε το db/seed.sql.</div>`;
   $$("#em-cards [data-card]").forEach(b=>b.onclick=()=>cardForm(by[b.dataset.card]));
+  $$("#em-cards [data-cardreset]").forEach(b=>b.onclick=()=>{ const c=(cards||[]).find(x=>x.id===b.dataset.cardreset);
+    deleteRow("emergency_cards", c.id, hasGlobal.has(c.scenario)?`η έκδοση της μονάδας για «${c.title}» (επιστρέφει το γενικό πρότυπο)`:`κάρτα «${c.title}»`, renderEmergency); });
 }
 function contactForm(c){
   const body=el("div");
@@ -4384,9 +4477,14 @@ async function renderMaintenance(){
   body.querySelectorAll("[data-mdel]").forEach(b=>b.onclick=async()=>{ if(!confirm("Διαγραφή εργασίας και του ιστορικού της;")) return;
     const { error:e } = await sb.from("maintenance_plans").delete().eq("id",b.dataset.mdel); if(e) return toast("Σφάλμα: "+e.message); renderMaintenance(); });
   const planName=id=>{ const m=(st||[]).find(x=>x.id===id); return m?`${unitName(m.unit_id)} — ${m.task}`:"—"; };
-  $("#mt-log").innerHTML = (log||[]).length ? table(["Ημ/νία","Εργασία","Ωρόμετρο","Σημειώσεις","Από"],
-    log.map(l=>[fmtDate(l.done_on), esc(planName(l.plan_id)), l.engine_hours!=null?fmtNum(l.engine_hours)+" h":"—", `<div class="cell-wrap">${esc(l.notes||"")}</div>`, esc(personName(l.created_by))]))
+  $("#mt-log").innerHTML = (log||[]).length ? table(["Ημ/νία","Εργασία","Ωρόμετρο","Σημειώσεις","Από",""],
+    log.map(l=>[fmtDate(l.done_on), esc(planName(l.plan_id)), l.engine_hours!=null?fmtNum(l.engine_hours)+" h":"—", `<div class="cell-wrap">${esc(l.notes||"")}</div>`, esc(personName(l.created_by)),
+      canWrite()?rowActs("ml",l.id):""]))
     : `<div class="empty">Δεν έχει καταγραφεί εργασία ακόμα.</div>`;
+  const logById=id=>(log||[]).find(l=>l.id===id);
+  $$("#mt-log [data-ml-edit]").forEach(b=>b.onclick=()=>{ const l=logById(b.dataset.mlEdit); serviceForm((st||[]).find(m=>m.id===l.plan_id)||{id:l.plan_id,task:planName(l.plan_id)}, l); });
+  $$("#mt-log [data-ml-del]").forEach(b=>b.onclick=()=>{ const l=logById(b.dataset.mlDel);
+    deleteRow("maintenance_log", l.id, `εργασία ${planName(l.plan_id)} της ${fmtDate(l.done_on)} (η «τελευταία εκτέλεση» ξαναϋπολογίζεται)`, renderMaintenance); });
 }
 function planForm(m){
   const body=el("div");
@@ -4403,19 +4501,19 @@ function planForm(m){
     const { error } = m ? await sb.from("maintenance_plans").update(payload).eq("id",m.id) : await sb.from("maintenance_plans").insert({...payload, tenant_id:state.tenantId});
     if(error) return toast("Σφάλμα: "+error.message); close(); toast("Αποθηκεύτηκε"); renderMaintenance(); });
 }
-function serviceForm(m){
+function serviceForm(m, l){
   const body=el("div");
-  body.innerHTML=`<p><b>${esc(unitName(m.unit_id))} — ${esc(m.task)}</b></p>
-    <div class="row"><div class="field"><label>Ημερομηνία</label><input class="input" id="sf-date" type="date" max="${localDate()}" value="${localDate()}"></div>
-      <div class="field"><label>Ωρόμετρο μηχανής (προαιρετικά)</label><input class="input" id="sf-h" type="number" min="0" step="any" inputmode="decimal"></div></div>
-    <div class="field"><label>Σημειώσεις</label><textarea class="input" id="sf-notes" rows="2" placeholder="π.χ. λάδι 220 l, φίλτρο, δείγμα λαδιού για ανάλυση"></textarea></div>
+  body.innerHTML=`<p><b>${m.unit_id?esc(unitName(m.unit_id))+" — ":""}${esc(m.task)}</b></p>
+    <div class="row"><div class="field"><label>Ημερομηνία</label><input class="input" id="sf-date" type="date" max="${localDate()}" value="${esc(l?l.done_on:localDate())}"></div>
+      <div class="field"><label>Ωρόμετρο μηχανής (προαιρετικά)</label><input class="input" id="sf-h" type="number" min="0" step="any" inputmode="decimal" value="${l&&l.engine_hours!=null?esc(l.engine_hours):""}"></div></div>
+    <div class="field"><label>Σημειώσεις</label><textarea class="input" id="sf-notes" rows="2" placeholder="π.χ. λάδι 220 l, φίλτρο, δείγμα λαδιού για ανάλυση">${esc(l&&l.notes||"")}</textarea></div>
     <p class="small muted" style="margin:0">Αν η μηχανή σταμάτησε για τη συντήρηση, σημείωσε «🔧 Προγραμματισμένη στάση» στην εγγραφή παραγωγής της ημέρας — έτσι δεν βγαίνει συναγερμός διαθεσιμότητας.</p>`;
-  modal("Καταγραφή εργασίας", body, async close=>{
+  modal(l?"Επεξεργασία εργασίας":"Καταγραφή εργασίας", body, async close=>{
     const done_on=$("#sf-date").value; if(!done_on) return toast("Συμπλήρωσε ημερομηνία.");
-    const h=$("#sf-h").value;
-    const { error } = await sb.from("maintenance_log").insert({tenant_id:state.tenantId, plan_id:m.id, done_on, engine_hours:h!==""?Number(h):null,
-      notes:$("#sf-notes").value.trim()||null, created_by:state.profile.id});
-    if(error) return toast("Σφάλμα: "+error.message); close(); toast("Καταγράφηκε — ο μετρητής ωρών μηδένισε"); renderMaintenance(); }, "Καταγραφή");
+    const h=$("#sf-h").value, payload={done_on, engine_hours:h!==""?Number(h):null, notes:$("#sf-notes").value.trim()||null};
+    const { error } = l ? await sb.from("maintenance_log").update(payload).eq("id",l.id)
+      : await sb.from("maintenance_log").insert({...payload, tenant_id:state.tenantId, plan_id:m.id, created_by:state.profile.id});
+    if(error) return toast("Σφάλμα: "+error.message); close(); toast(l?"Αποθηκεύτηκε":"Καταγράφηκε — ο μετρητής ωρών μηδένισε"); renderMaintenance(); }, l?"Αποθήκευση":"Καταγραφή");
 }
 
 /* ============================ Monthly operations report (operator review §5 «Αναφορές») ============================
