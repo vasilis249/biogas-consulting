@@ -19,3 +19,6 @@ demo/private/
 
 # Social media drafts (unpublished — the repo is public)
 docs/social/drafts/
+
+# graphify: local build cache
+graphify-out/cache/
