@@ -53,7 +53,11 @@ begin
        and not exists (select 1 from pg_depend d where d.objid = p.oid and d.deptype = 'e')
        and not exists (select 1 from unnest(coalesce(p.proconfig, '{}')) c where c like 'search_path=%')
   loop
-    execute format('alter function %s set search_path = public', f.sig);
+    begin
+      execute format('alter function %s set search_path = public', f.sig);
+    exception when insufficient_privilege then
+      raise notice 'search_path: % is owned by another role — left as is', f.sig;
+    end;
   end loop;
 end $$;
 
