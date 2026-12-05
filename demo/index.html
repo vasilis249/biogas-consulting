@@ -1270,6 +1270,7 @@
       if (seen.has(k)) return { code: "23505", message: `duplicate key value violates unique constraint "${u[0]}"` }; seen.add(k); }
     return null;
   }
+  const MAX_ROWS = 1000;
   function run(st) {
     const t = st.table, at = iso(new Date());
     if (VIEWS[t] && st.op !== "select") return { data: null, error: { message: `cannot modify view ${t}` } };
@@ -1305,7 +1306,9 @@
     if (st.orders.length) out = out.slice().sort((a, b) => { for (const o of st.orders) { const x = a[o.c], y = b[o.c];
       if (x == null && y == null) continue; if (x == null) return o.asc ? -1 : 1; if (y == null) return o.asc ? 1 : -1;
       if (x < y) return o.asc ? -1 : 1; if (x > y) return o.asc ? 1 : -1; } return 0; });
-    if (st.limit != null) out = out.slice(0, st.limit);
+    // PostgREST/Supabase «max rows»: a response never carries more than 1 000 rows, whatever .limit() asks
+    const from = st.offset || 0, lim = Math.min(st.limit != null ? st.limit : Infinity, MAX_ROWS);
+    out = out.slice(from, from + lim);
     out = out.map(r => rel[t] ? rel[t](r) : { ...r });
     if (st.head && st.count) return { count, data: null, error: null };
     if (st.single || st.maybeSingle) return { data: out[0] || null, error: null, count };
@@ -1331,6 +1334,12 @@
         if (op === "is" && v === "null") return r[c] == null; if (op === "eq") return String(r[c]) === v; return false; })),
       order: (c, o) => { st.orders.push({ c, asc: !(o && o.ascending === false) }); return api; },
       limit: n => { st.limit = n; return api; },
+      range: (a, b) => { st.offset = a; st.limit = b - a + 1; return api; },
+      // same contract as the app's query.all(): every row, page by page under the 1 000-row cap
+      all: async (tie = "id") => { if (tie) st.orders.push({ c: tie, asc: true }); const out = [];
+        for (let f = 0; ; f += MAX_ROWS) { st.offset = f; st.limit = MAX_ROWS; const r = run(st); if (r.error) return { data: null, error: r.error };
+          out.push(...(r.data || [])); if (!r.data || r.data.length < MAX_ROWS) break; }
+        return { data: out, error: null }; },
       single: () => { st.single = true; return api; },
       maybeSingle: () => { st.maybeSingle = true; return api; },
       then: (res, rej) => Promise.resolve().then(() => run(st)).then(res, rej),
@@ -1487,7 +1496,23 @@ function rangeBadge(st){
 function initClient(){
   if(!CFG.url || !CFG.key) return false;
   sb = supabase.createClient(CFG.url, CFG.key, {auth:{persistSession:true,autoRefreshToken:true}});
+  // query.all(): every matching row. Supabase (PostgREST «max rows») returns at most 1 000 rows per request,
+  // whatever .limit() asks — a plant with years of feeding has far more — so read page by page.
+  const proto=Object.getPrototypeOf(sb.from("units").select("id"));
+  if(proto && proto!==Object.prototype && !proto.all) proto.all=function(tie){ return sbAll(this, tie); };
   return true;
+}
+const SB_PAGE=1000;
+async function sbAll(q, tie="id", max=500000){
+  if(tie) q=q.order(tie,{ascending:true});              // tie-breaker: pages must not overlap or skip rows (views: pass their key)
+  const out=[];
+  for(let from=0; from<max; from+=SB_PAGE){
+    const { data, error } = await q.range(from, from+SB_PAGE-1);
+    if(error) return { data:null, error };
+    out.push(...(data||[]));
+    if(!data || data.length<SB_PAGE) break;
+  }
+  return { data:out, error:null };
 }
 
 // An expired or already used e-mail link comes back as #error=…&error_description=…
@@ -2075,7 +2100,7 @@ function tcMount(id, make){ const host=$("#"+id); if(!host) return null; const h
 
 function chartFeeding(host){
   const rows=tcFetcher(async()=>{ const { data, error } = await sb.from("feeding").select("feed_date,unit_id,feedstock_id,mass_t")
-    .eq("tenant_id",state.tenantId).gte("feed_date",tcSince()).limit(50000); if(error) throw error; return data||[]; });
+    .eq("tenant_id",state.tenantId).gte("feed_date",tcSince()).all(); if(error) throw error; return data||[]; });
   const name=id=>(state.feedstockById[id]||{}).name||"(άγνωστο υπόστρωμα)";
   const h=timeChart(host,{key:"feeding", title:"Τροφοδοσία ανά ημέρα", sub:"Τόνοι ανά υπόστρωμα — όπως καταχωρήθηκαν", metrics:tcUnitTabs(),
     load: async unit=>{
@@ -2105,7 +2130,7 @@ const PROD_METRICS=[
 ];
 function chartProduction(host){
   const rows=tcFetcher(async()=>{ const { data, error } = await sb.from("production").select("log_date,unit_id,kwh_el,chp_hours,flare_hours,biogas_m3,ch4_pct,digester_temp_c")
-    .eq("tenant_id",state.tenantId).gte("log_date",tcSince()).limit(20000); if(error) throw error; return data||[]; });
+    .eq("tenant_id",state.tenantId).gte("log_date",tcSince()).all(); if(error) throw error; return data||[]; });
   const h=timeChart(host,{key:"production", title:"Παραγωγή στον χρόνο", sub:"Ημερήσιες εγγραφές λειτουργίας ανά μονάδα", metrics:PROD_METRICS.map(m=>({key:m.key,label:m.label})),
     load: async key=>{
       const m=PROD_METRICS.find(x=>x.key===key)||PROD_METRICS[0], all=await rows(), by={};
@@ -2122,7 +2147,7 @@ function chartProduction(host){
 function chartLab(host){
   const rows=tcFetcher(async()=>{ const { data, error } = await sb.from("analyses")
     .select("value,parameter_id,measured_at,created_at,sample:samples(unit_id,taken_at)")
-    .eq("tenant_id",state.tenantId).gte("created_at",tcSince()).limit(50000); if(error) throw error; return data||[]; });
+    .eq("tenant_id",state.tenantId).gte("created_at",tcSince()).all(); if(error) throw error; return data||[]; });
   const pById={}; state.params.forEach(p=>{ pById[p.id]=p; });
   let h=null;
   const mount=async()=>{
@@ -2155,7 +2180,7 @@ function chartLab(host){
 
 function chartDigestate(host){
   const rows=tcFetcher(async()=>{ const { data, error } = await sb.from("digestate").select("log_date,unit_id,mass_t,destination")
-    .eq("tenant_id",state.tenantId).gte("log_date",tcSince()).limit(20000); if(error) throw error; return data||[]; });
+    .eq("tenant_id",state.tenantId).gte("log_date",tcSince()).all(); if(error) throw error; return data||[]; });
   const keys=Object.keys(DIG_DEST);
   const h=timeChart(host,{key:"digestate", title:"Απομάκρυνση χωνεύματος", sub:"Τόνοι ανά προορισμό", metrics:tcUnitTabs(),
     load: async unit=>{
@@ -2170,7 +2195,7 @@ function chartDigestate(host){
 
 function chartAlerts(host){
   const rows=tcFetcher(async()=>{ const { data, error } = await sb.from("alerts").select("created_at,severity,unit_id")
-    .eq("tenant_id",state.tenantId).gte("created_at",tcSince()).limit(20000); if(error) throw error; return data||[]; });
+    .eq("tenant_id",state.tenantId).gte("created_at",tcSince()).all(); if(error) throw error; return data||[]; });
   const SEV=[["critical","⛔ Κρίσιμοι"],["warning","⚠ Προειδοποιήσεις"]];
   const h=timeChart(host,{key:"alerts", title:"Συναγερμοί που άνοιξαν", sub:"Πλήθος ανά ημέρα και σοβαρότητα", metrics:tcUnitTabs(),
     load: async unit=>{
@@ -2185,8 +2210,8 @@ function chartAlerts(host){
 function chartShift(host){
   const rows=tcFetcher(async()=>{
     const [l,t]=await Promise.all([
-      sb.from("shift_log").select("shift_date,shift,created_at,body").eq("tenant_id",state.tenantId).gte("shift_date",tcSince()).limit(5000),
-      sb.from("shift_tasks").select("title,unit_id,due_date,created_at,done_at,done_note").eq("tenant_id",state.tenantId).limit(5000)]);
+      sb.from("shift_log").select("shift_date,shift,created_at,body").eq("tenant_id",state.tenantId).gte("shift_date",tcSince()).all(),
+      sb.from("shift_tasks").select("title,unit_id,due_date,created_at,done_at,done_note").eq("tenant_id",state.tenantId).all()]);
     if(l.error) throw l.error; if(t.error) throw t.error; return {log:l.data||[], tasks:t.data||[]}; });
   const SH=Object.keys(SHIFT);
   const h=timeChart(host,{key:"shift", title:"Βάρδιες & εκκρεμότητες στον χρόνο", sub:"Κουκκίδα = παράδοση βάρδιας · μπάρα = εκκρεμότητα από το άνοιγμα ως το κλείσιμο",
@@ -2207,7 +2232,7 @@ function chartShift(host){
 
 function chartIncidents(host){
   const rows=tcFetcher(async()=>{ const { data, error } = await sb.from("incidents").select("title,kind,severity,unit_id,started_at,ended_at")
-    .eq("tenant_id",state.tenantId).limit(5000); if(error) throw error; return data||[]; });
+    .eq("tenant_id",state.tenantId).all(); if(error) throw error; return data||[]; });
   const COL={emergency:TC_SEV.critical, major:TC_SEV.warning, minor:TC_COLORS[0]};
   const h=timeChart(host,{key:"incidents", title:"Συμβάντα στον χρόνο", sub:"Μπάρα από την έναρξη ως τη λήξη · ανοιχτή μπάρα = σε εξέλιξη",
     load: async ()=>{
@@ -2225,7 +2250,7 @@ function chartMaintenance(host){
   const rows=tcFetcher(async()=>{
     const [p,l]=await Promise.all([
       sb.from("maintenance_plans").select("id,task,unit_id,interval_hours").eq("tenant_id",state.tenantId).limit(500),
-      sb.from("maintenance_log").select("plan_id,done_on,engine_hours,notes").eq("tenant_id",state.tenantId).gte("done_on",tcSince()).limit(5000)]);
+      sb.from("maintenance_log").select("plan_id,done_on,engine_hours,notes").eq("tenant_id",state.tenantId).gte("done_on",tcSince()).all()]);
     if(p.error) throw p.error; if(l.error) throw l.error; return {plans:p.data||[], log:l.data||[]}; });
   const h=timeChart(host,{key:"maintenance", title:"Εργασίες συντήρησης στον χρόνο", sub:"Μία γραμμή ανά εργασία · κουκκίδα = εκτέλεση",
     load: async ()=>{
@@ -2274,10 +2299,10 @@ async function renderDashboard(){
     <div class="today-grid" id="dash-units"><div class="empty">Φόρτωση…</div></div>
     <div id="dash-plant"></div>`;
   const [prodQ, feedQ, labQ, alertQ, mtQ, tkQ] = await Promise.all([
-    sb.from("production").select("*").eq("tenant_id",T).gte("log_date",since).order("log_date",{ascending:true}).limit(5000),
-    sb.from("feeding_daily").select("*").eq("tenant_id",T).gte("feed_date",since).order("feed_date",{ascending:true}).limit(5000),
+    sb.from("production").select("*").eq("tenant_id",T).gte("log_date",since).order("log_date",{ascending:true}).all(),
+    sb.from("feeding_daily").select("*").eq("tenant_id",T).gte("feed_date",since).order("feed_date",{ascending:true}).all("unit_id"),
     sb.from("analyses").select("value,measured_at,created_at,parameter:parameters(code,label_el,ideal_min,ideal_max,default_unit),sample:samples(unit_id)")
-      .eq("tenant_id",T).gte("created_at",since).order("created_at",{ascending:true}).limit(5000),
+      .eq("tenant_id",T).gte("created_at",since).order("created_at",{ascending:true}).all(),
     sb.from("alerts").select("*,unit:units(name)").eq("tenant_id",T).is("resolved_at",null).order("updated_at",{ascending:false}).limit(200),
     sb.from("maintenance_status").select("*").eq("tenant_id",T).limit(500),
     sb.from("shift_tasks").select("id,title,unit_id,due_date").eq("tenant_id",T).is("done_at",null).limit(200),
@@ -2727,7 +2752,7 @@ async function runMonthly(){
   const res=$("#mo-result"); res.innerHTML=`<div class="panel"><div class="empty">Υπολογισμός…</div></div>`;
   const { data } = await sb.from("analyses")
     .select("value,parameter:parameters(code,label_el,ideal_min,ideal_max,default_unit),sample:samples!inner(unit_id,unit:units(name))")
-    .eq("tenant_id",state.tenantId).gte("created_at",from).lt("created_at",to).limit(10000);
+    .eq("tenant_id",state.tenantId).gte("created_at",from).lt("created_at",to).all();
   const rows=data||[];
   if(!rows.length){ res.innerHTML=`<div class="panel"><div class="empty">Καμία μέτρηση για ${esc(m)}.</div></div>`; state._monthly=null; return; }
   const g={};
@@ -2769,10 +2794,10 @@ async function runReport(){
   const res=$("#r-result"); res.innerHTML=`<div class="panel"><div class="empty">Υπολογισμός…</div></div>`;
   let q = sb.from("analyses")
     .select("value,unit,measured_at,created_at,parameter:parameters(code,label_el,ideal_min,ideal_max),sample:samples!inner(code,taken_at,unit_id,unit:units(name))")
-    .eq("tenant_id",state.tenantId).order("created_at",{ascending:false}).limit(5000);
+    .eq("tenant_id",state.tenantId).order("created_at",{ascending:false});
   if(from) q=q.gte("created_at",from);
   if(to)   q=q.lte("created_at",to+"T23:59:59");
-  const { data, error } = await q;
+  const { data, error } = await q.all();
   if(error){ res.innerHTML=`<div class="panel"><div class="empty">Σφάλμα: ${esc(error.message)}</div></div>`; return; }
   let rows=(data||[]);
   if(unit) rows=rows.filter(a=>a.sample?.unit_id===unit);
@@ -3625,7 +3650,7 @@ async function loadUnitState(){
   const since=daysAgoDate(60);
   const [{ data:an }, { data:al }] = await Promise.all([
     sb.from("analyses").select("value,measured_at,created_at,parameter:parameters(code,ideal_min,ideal_max),sample:samples(unit_id)")
-      .eq("tenant_id",state.tenantId).gte("created_at",since).order("created_at",{ascending:true}).limit(3000),
+      .eq("tenant_id",state.tenantId).gte("created_at",since).order("created_at",{ascending:true}).all(),
     sb.from("alerts").select("metric,severity,message").eq("tenant_id",state.tenantId).eq("unit_id",unit).is("resolved_at",null).limit(100)]);
   if(P.unit_id!==unit) return;
   const chips=[], bad=[];
@@ -3809,11 +3834,11 @@ async function loadFeedingLog(){
   const FL=state.feedLog, T=state.tenantId, body=$("#fl-body"); if(!body) return;
   const { from, to } = monthRange(FL.month);
   let q=sb.from("feeding_daily").select("*").eq("tenant_id",T).gte("feed_date",from).lt("feed_date",to).order("feed_date",{ascending:false}).limit(1000);
-  let pq=sb.from("production").select("unit_id,log_date,biogas_m3,ch4_pct").eq("tenant_id",T).gte("log_date",from).lt("log_date",to).limit(2000);
+  let pq=sb.from("production").select("unit_id,log_date,biogas_m3,ch4_pct").eq("tenant_id",T).gte("log_date",from).lt("log_date",to);
   if(FL.unit){ q=q.eq("unit_id",FL.unit); pq=pq.eq("unit_id",FL.unit); }
-  let nq=sb.from("feeding_notes").select("unit_id,feed_date,note").eq("tenant_id",T).gte("feed_date",from).lt("feed_date",to).limit(2000);
+  let nq=sb.from("feeding_notes").select("unit_id,feed_date,note").eq("tenant_id",T).gte("feed_date",from).lt("feed_date",to);
   if(FL.unit) nq=nq.eq("unit_id",FL.unit);
-  const [{ data:days, error }, { data:prod }, { data:notes }] = await Promise.all([q,pq,nq]);
+  const [{ data:days, error }, { data:prod }, { data:notes }] = await Promise.all([q,pq.all(),nq.all()]);
   const nm={}; (notes||[]).forEach(n=>{ nm[n.unit_id+"|"+n.feed_date]=n.note; });
   if(error){ body.innerHTML=`<div class="empty">Σφάλμα: ${esc(error.message)}</div>`; return; }
   const pm={}; (prod||[]).forEach(p=>{ pm[p.unit_id+"|"+p.log_date]=p; });
@@ -3885,7 +3910,7 @@ async function loadDigestate(){
   let q=sb.from("digestate").select("*").eq("tenant_id",T).gte("log_date",from).lt("log_date",to).order("log_date",{ascending:false}).limit(1000);
   if(DG.unit) q=q.eq("unit_id",DG.unit);
   const yq=sb.from("digestate").select("*").eq("tenant_id",T).eq("destination","field")
-    .gte("log_date",year+"-01-01").lt("log_date",(Number(year)+1)+"-01-01").limit(5000);   // limit is per field, across plants
+    .gte("log_date",year+"-01-01").lt("log_date",(Number(year)+1)+"-01-01").all();   // limit is per field, across plants
   const [{ data:rows, error }, { data:yr }] = await Promise.all([q,yq]);
   const body=$("#dg-body"); if(!body) return;
   if(error){ body.innerHTML=`<div class="empty">Σφάλμα: ${esc(error.message)}</div>`; return; }
@@ -3965,7 +3990,7 @@ async function digestateForm(r){
   [...new Set((recs||[]).map(x=>(x.recipient||"").trim()).filter(Boolean))].forEach(n=>q("#dgf-recs").append(el("option",{value:n})));
   // Field applications already on record (all plants of the tenant: the 170 kg N/ha limit is per field).
   const { data:fieldRows } = await sb.from("digestate").select("id,log_date,recipient,mass_t,n_kg_t,field_area_ha")
-    .eq("tenant_id",state.tenantId).eq("destination","field").limit(5000);
+    .eq("tenant_id",state.tenantId).eq("destination","field").all();
   // Year-to-date N/ha of this recipient *including* the application being entered (same rule as the N balance table).
   const ytdPreview=()=>{
     const key=q("#dgf-rec").value.trim().toLowerCase(), date=q("#dgf-date").value, isF=q("#dgf-dest").value==="field";
@@ -4206,7 +4231,7 @@ async function loadShiftSummary(){
   const S=state.shiftForm, box=$("#sh-summary"); if(!box) return;
   const {from,to}=shiftWindow(S.date,S.shift), f=from.toISOString(), t=to.toISOString(), T=state.tenantId;
   const [fe, pr, al, ac, inc, tk] = await Promise.all([
-    sb.from("feeding").select("unit_id,feed_date,mass_t").eq("tenant_id",T).gte("created_at",f).lt("created_at",t).limit(2000),
+    sb.from("feeding").select("unit_id,feed_date,mass_t").eq("tenant_id",T).gte("created_at",f).lt("created_at",t).all(),
     sb.from("production").select("unit_id,log_date").eq("tenant_id",T).gte("created_at",f).lt("created_at",t).limit(200),
     sb.from("alerts").select("severity,message,metric").eq("tenant_id",T).gte("created_at",f).lt("created_at",t).limit(200),
     sb.from("alerts").select("metric,ack_comment").eq("tenant_id",T).gte("acknowledged_at",f).lt("acknowledged_at",t).limit(200),
@@ -4548,11 +4573,11 @@ async function renderOpsReport(){
   const tsFrom=new Date(from+"T00:00:00").toISOString(), tsTo=new Date(to+"T00:00:00").toISOString();
   const U=q=>OR.unit?q.eq("unit_id",OR.unit):q;
   const [pr, fe, dg, inc, al, ml] = await Promise.all([
-    U(sb.from("production").select("*").eq("tenant_id",T).gte("log_date",from).lt("log_date",to)).order("log_date",{ascending:true}).limit(5000),
-    U(sb.from("feeding").select("unit_id,feed_date,feedstock_id,mass_t").eq("tenant_id",T).gte("feed_date",from).lt("feed_date",to)).limit(20000),
-    U(sb.from("digestate").select("unit_id,mass_t,destination").eq("tenant_id",T).gte("log_date",from).lt("log_date",to)).limit(5000),
+    U(sb.from("production").select("*").eq("tenant_id",T).gte("log_date",from).lt("log_date",to)).order("log_date",{ascending:true}).all(),
+    U(sb.from("feeding").select("unit_id,feed_date,feedstock_id,mass_t").eq("tenant_id",T).gte("feed_date",from).lt("feed_date",to)).all(),
+    U(sb.from("digestate").select("unit_id,mass_t,destination").eq("tenant_id",T).gte("log_date",from).lt("log_date",to)).all(),
     sb.from("incidents").select("*").eq("tenant_id",T).gte("started_at",tsFrom).lt("started_at",tsTo).order("started_at",{ascending:true}).limit(500),
-    sb.from("alerts").select("severity,kind,unit_id").eq("tenant_id",T).gte("created_at",tsFrom).lt("created_at",tsTo).limit(5000),
+    sb.from("alerts").select("severity,kind,unit_id").eq("tenant_id",T).gte("created_at",tsFrom).lt("created_at",tsTo).all(),
     sb.from("maintenance_log").select("*").eq("tenant_id",T).gte("done_on",from).lt("done_on",to).limit(500)]);
   const body=$("#or-body"); if(!body) return;
   const P=pr.data||[], FE=fe.data||[], DG=dg.data||[], INC=(inc.data||[]).filter(i=>!OR.unit||i.unit_id===OR.unit),
@@ -4657,11 +4682,11 @@ async function loadMassBalance(){
   const MB=state.mb, T=state.tenantId, { from, to } = monthRange(MB.month);
   const byUnit=q=>MB.unit ? q.eq("unit_id",MB.unit) : q;
   const [fe, pr, dg, an] = await Promise.all([
-    byUnit(sb.from("feeding").select("*").eq("tenant_id",T).gte("feed_date",from).lt("feed_date",to).limit(20000)),
-    byUnit(sb.from("production").select("*").eq("tenant_id",T).gte("log_date",from).lt("log_date",to).limit(5000)),
-    byUnit(sb.from("digestate").select("*").eq("tenant_id",T).gte("log_date",from).lt("log_date",to).limit(5000)),
+    byUnit(sb.from("feeding").select("*").eq("tenant_id",T).gte("feed_date",from).lt("feed_date",to)).all(),
+    byUnit(sb.from("production").select("*").eq("tenant_id",T).gte("log_date",from).lt("log_date",to)).all(),
+    byUnit(sb.from("digestate").select("*").eq("tenant_id",T).gte("log_date",from).lt("log_date",to)).all(),
     sb.from("analyses").select("value,created_at,parameter:parameters(code),sample:samples(kind,unit_id)")
-      .eq("tenant_id",T).lt("created_at",to).order("created_at",{ascending:false}).limit(3000),
+      .eq("tenant_id",T).lt("created_at",to).order("created_at",{ascending:false}).all(),
   ]);
   const err=fe.error||pr.error||dg.error;
   if(err){ $("#mb-mass").innerHTML=`<div class="empty">Σφάλμα: ${esc(err.message)}</div>`; return; }
@@ -4889,8 +4914,8 @@ async function loadRed3(){
   const from=`${R.year}-01-01`, to=`${R.year+1}-01-01`;
   const byUnit=q=>R.unit ? q.eq("unit_id",R.unit) : q;
   const [fe,pr]=await Promise.all([
-    byUnit(sb.from("feeding").select("feedstock_id,mass_t").eq("tenant_id",T).gte("feed_date",from).lt("feed_date",to).limit(20000)),
-    byUnit(sb.from("production").select("kwh_el,biogas_m3,ch4_pct").eq("tenant_id",T).gte("log_date",from).lt("log_date",to).limit(5000)),
+    byUnit(sb.from("feeding").select("feedstock_id,mass_t").eq("tenant_id",T).gte("feed_date",from).lt("feed_date",to)).all(),
+    byUnit(sb.from("production").select("kwh_el,biogas_m3,ch4_pct").eq("tenant_id",T).gte("log_date",from).lt("log_date",to)).all(),
   ]);
   if(fe.error){ $("#r3-mix").innerHTML=`<div class="empty">Σφάλμα: ${esc(fe.error.message)}</div>`; return; }
   const feed=fe.data||[], prod=pr.data||[], SUP=["manure","maize","biowaste"], MJ_CH4=CH4_KWH*3.6;  // 9.97 kWh×3.6 = MJ/m³ CH₄

@@ -528,6 +528,7 @@
       if (seen.has(k)) return { code: "23505", message: `duplicate key value violates unique constraint "${u[0]}"` }; seen.add(k); }
     return null;
   }
+  const MAX_ROWS = 1000;
   function run(st) {
     const t = st.table, at = iso(new Date());
     if (VIEWS[t] && st.op !== "select") return { data: null, error: { message: `cannot modify view ${t}` } };
@@ -563,7 +564,9 @@
     if (st.orders.length) out = out.slice().sort((a, b) => { for (const o of st.orders) { const x = a[o.c], y = b[o.c];
       if (x == null && y == null) continue; if (x == null) return o.asc ? -1 : 1; if (y == null) return o.asc ? 1 : -1;
       if (x < y) return o.asc ? -1 : 1; if (x > y) return o.asc ? 1 : -1; } return 0; });
-    if (st.limit != null) out = out.slice(0, st.limit);
+    // PostgREST/Supabase «max rows»: a response never carries more than 1 000 rows, whatever .limit() asks
+    const from = st.offset || 0, lim = Math.min(st.limit != null ? st.limit : Infinity, MAX_ROWS);
+    out = out.slice(from, from + lim);
     out = out.map(r => rel[t] ? rel[t](r) : { ...r });
     if (st.head && st.count) return { count, data: null, error: null };
     if (st.single || st.maybeSingle) return { data: out[0] || null, error: null, count };
@@ -589,6 +592,12 @@
         if (op === "is" && v === "null") return r[c] == null; if (op === "eq") return String(r[c]) === v; return false; })),
       order: (c, o) => { st.orders.push({ c, asc: !(o && o.ascending === false) }); return api; },
       limit: n => { st.limit = n; return api; },
+      range: (a, b) => { st.offset = a; st.limit = b - a + 1; return api; },
+      // same contract as the app's query.all(): every row, page by page under the 1 000-row cap
+      all: async (tie = "id") => { if (tie) st.orders.push({ c: tie, asc: true }); const out = [];
+        for (let f = 0; ; f += MAX_ROWS) { st.offset = f; st.limit = MAX_ROWS; const r = run(st); if (r.error) return { data: null, error: r.error };
+          out.push(...(r.data || [])); if (!r.data || r.data.length < MAX_ROWS) break; }
+        return { data: out, error: null }; },
       single: () => { st.single = true; return api; },
       maybeSingle: () => { st.maybeSingle = true; return api; },
       then: (res, rej) => Promise.resolve().then(() => run(st)).then(res, rej),

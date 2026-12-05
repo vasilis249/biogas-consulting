@@ -568,6 +568,28 @@ await go("maintenance"); await waitFor(async () => (await page.$("#mt-chart .tc-
 const plans = await db(() => window.__BIOGAS_DEMO_DB__.maintenance_plans.length);
 check(await page.$$eval("#mt-chart .tc-lane", l => l.length) === plans, `maintenance: one lane per task (${plans})`);
 
+console.log("More than 1 000 rows (Supabase returns at most 1 000 per request)");
+// 1 200 older feeding rows placed first: with a single request the recent days would fall outside the first 1 000
+const bulkN = await page.evaluate(() => { const D = window.__BIOGAS_DEMO_DB__, rows = [];
+  for (let d = 60; d < 360; d++) for (const fs of ["fs-maize", "fs-cattle", "fs-pig", "fs-whey"])
+    rows.push({ id: `bulk-${d}-${fs}`, tenant_id: state.tenantId, unit_id: "un1", feed_date: daysAgoDate(d), feedstock_id: fs, mass_t: 10, created_at: new Date().toISOString() });
+  D.feeding.unshift(...rows); return D.feeding.length; });
+const capped = await page.evaluate(async () => (await sb.from("feeding").select("id").eq("tenant_id", state.tenantId).limit(50000)).data.length);
+const paged = await page.evaluate(async () => (await sb.from("feeding").select("id").eq("tenant_id", state.tenantId).all()).data.length);
+check(capped === 1000 && paged === bulkN, `the demo caps a request at 1 000 rows like Supabase; .all() pages through all ${bulkN}`);
+await go("feeding"); await page.click('#fl-chart [data-days="30"]'); await waitFor(async () => (await page.$("#fl-chart .tc-col")) !== null);
+await page.focus("#fl-chart .tc-scroll svg"); await sleep(150);
+const bHead = await page.$eval(".tc-tip-h", e => e.textContent), bDay = bHead.match(/(\d+)\/(\d+)\/(\d+)/).slice(1).map(Number);
+const bIso = `${bDay[2]}-${String(bDay[1]).padStart(2, "0")}-${String(bDay[0]).padStart(2, "0")}`;
+const bDb = await db(d => window.__BIOGAS_DEMO_DB__.feeding.filter(f => f.feed_date === d).reduce((s, f) => s + Number(f.mass_t), 0), bIso);
+const bTip = parseFloat((await page.$eval(".tc-tip-r.tot b", e => e.textContent)).replace(/\./g, "").replace(",", "."));
+check(Math.abs(bTip - bDb) < 0.2, `with > 1 000 rows the latest days are still charted (${bHead}: ${bTip} t = ${bDb.toFixed(1)} t)`);
+await page.click('#fl-chart [data-days="365"]'); await page.click("#fl-chart .tc-tbl"); await sleep(300);
+const bDays = await page.$$eval("#fl-chart .tc-table tbody tr", r => r.length);
+check(bDays >= 330, `12 months: every logged day is in the chart (${bDays} days)`);
+await page.click("#fl-chart .tc-tbl"); await page.click('#fl-chart [data-days="30"]');
+await page.evaluate(() => { const D = window.__BIOGAS_DEMO_DB__; D.feeding = D.feeding.filter(f => !String(f.id).startsWith("bulk-")); });
+
 console.log("Edit & delete on every entry");
 const T0 = () => db(() => window.__BIOGAS_DEMO_DB__);
 const saveModal = async () => { await page.click(".modal .foot .btn.primary"); await sleep(500); };
