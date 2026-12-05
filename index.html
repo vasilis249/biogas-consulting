@@ -2,6 +2,9 @@
 <html lang="el">
 <head>
 <meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-Tfy4Pin5I/e0mPIxv5u77ml20SieRS6WdNp+87VC1d4='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://hbrtjqtpzqhqiystnmcd.supabase.co; font-src 'self'; connect-src 'self' https://hbrtjqtpzqhqiystnmcd.supabase.co wss://hbrtjqtpzqhqiystnmcd.supabase.co; manifest-src 'self'; base-uri 'none'; form-action 'self'; object-src 'none'">
+<meta name="referrer" content="no-referrer">
+<style id="anti-frame">html{display:none!important}</style>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>BioGas — Παραγωγή & Αναλύσεις</title>
 <style>
@@ -381,19 +384,6 @@
 </head>
 <body>
 
-<!-- ============================ SETUP (Supabase keys) ============================ -->
-<div id="setup" class="center-wrap hidden">
-  <div class="auth-card card">
-    <div class="brand" style="margin-bottom:6px"><span class="dot">◉</span> BioGas</div>
-    <p class="muted small">Σύνδεσε το Supabase project σου. Το <b>anon key</b> είναι δημόσιο — αποθηκεύεται τοπικά στον browser.</p>
-    <div id="setup-msg"></div>
-    <div class="field"><label>Supabase URL</label><input id="su-url" class="input" placeholder="https://xxxx.supabase.co"></div>
-    <div class="field"><label>Supabase anon key</label><input id="su-key" class="input" placeholder="eyJ... ή sb_publishable_..."></div>
-    <p class="muted" style="font-size:12.5px;margin:-4px 0 12px">Supabase → Project Settings → API: «Project URL» και «anon public» (ή «publishable») key. Ποτέ το service_role / secret.</p>
-    <button class="btn primary" style="width:100%" id="su-save">Αποθήκευση & σύνδεση</button>
-  </div>
-</div>
-
 <!-- ============================ LOGIN ============================ -->
 <div id="login" class="center-wrap hidden">
   <div class="auth-card card">
@@ -413,7 +403,6 @@
       </div>
     </div>
     <div style="text-align:center;margin-top:4px;border-top:1px solid var(--border);padding-top:10px">
-      <button class="btn ghost small" id="li-reconf">Αλλαγή Supabase ρυθμίσεων</button>
     </div>
   </div>
 </div>
@@ -478,11 +467,9 @@
 <div id="modal-root"></div>
 <div class="toast" id="toast"></div>
 
-<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
-<script src="lib/red3.js"></script>
+<script src="lib/vendor/supabase-js-2.45.4.js" integrity="sha384-0w2KAL2YHP6wKOkUDzkCDGgVvfmHnj02DHeQ6XcHOgTfFsGyonKOpShMH1x6nk9o"></script>
+<script src="lib/vendor/xlsx-0.18.5.full.min.js" integrity="sha384-vtjasyidUo0kW94K5MXDXntzOJpQgBKXmE7e2Ga4LG0skTTLeBi97eFAXsqewJjw"></script>
+<script src="lib/red3.js" integrity="sha384-nHIdxNMVaEiWpx27qN6HRBOtJHsPalSL/NfppJLwC7ofIyKFFCFvdmq1T6sK5Ncb"></script>
 <script>
 /* ============================================================================
    LabPortal — single-file client (vanilla JS + Supabase)
@@ -490,15 +477,19 @@
    this client just reads/writes and the DB decides what each user may touch.
    ========================================================================== */
 
-/* ---- Config: hardcode here, or leave blank and use the setup screen ---- */
+// Clickjacking: the page stays hidden (style#anti-frame) unless it is the top window.
+if(window.self===window.top){ const af=document.getElementById("anti-frame"); if(af) af.remove(); }
+else { try{ window.top.location.replace(window.self.location.href); }catch(_){} }
+
+/* ---- Config: the production project, built in (no settings screen: nobody can point the app elsewhere) ---- */
 // Production project. The publishable (anon) key is meant for browsers: data is protected by RLS.
 // Never put a service_role / sb_secret_ key here.
 const HARDCODED_URL = "https://hbrtjqtpzqhqiystnmcd.supabase.co";
 const HARDCODED_KEY = "sb_publishable_v-tk_LCeQjMmca5IVZngDA_v6tLrdnx";
 
 const CFG = {
-  url: normSupabaseUrl(HARDCODED_URL || localStorage.getItem("lp-url") || ""),   // repairs a saved dashboard link
-  key: HARDCODED_KEY || localStorage.getItem("lp-key") || "",
+  url: HARDCODED_URL,
+  key: HARDCODED_KEY,
 };
 
 let sb = null;                                   // supabase client
@@ -540,11 +531,11 @@ const logMonth = ()=>daysAgoDate(1).slice(0,7);
 const monthStart = ()=>{const d=new Date();return new Date(d.getFullYear(),d.getMonth(),1).toISOString();};
 let toastT;
 function toast(msg){const t=$("#toast");t.textContent=msg;t.classList.add("show");clearTimeout(toastT);toastT=setTimeout(()=>t.classList.remove("show"),2600);}
-function show(id){["setup","login","app"].forEach(v=>$("#"+v).classList.toggle("hidden",v!==id));}
+function show(id){["login","app"].forEach(v=>$("#"+v).classList.toggle("hidden",v!==id));}
 // "Failed to fetch" means the browser cannot reach Supabase at all (wrong URL, paused project, offline).
 function friendlyErr(text){
   return /failed to fetch|networkerror|load failed|network request failed/i.test(String(text||""))
-    ? `Δεν υπάρχει σύνδεση με το Supabase (${CFG.url||"χωρίς URL"}). Έλεγξε ότι το URL είναι της μορφής https://xxxx.supabase.co και ότι το project δεν είναι σε παύση — «Αλλαγή Supabase ρυθμίσεων» παρακάτω.`
+    ? "Δεν υπάρχει σύνδεση με το Supabase. Έλεγξε τη σύνδεσή σου στο internet και δοκίμασε ξανά σε λίγο."
     : text;
 }
 function setMsg(where,type,text){const c=$(where); if(type==="err") text=friendlyErr(text); c.innerHTML=text?`<div class="msg ${type}">${esc(text)}</div>`:"";}
@@ -579,7 +570,7 @@ function rangeBadge(st){
 
 /* ============================ boot ============================ */
 function initClient(){
-  if(!CFG.url || !CFG.key) return false;
+  if(!CFG.url || !CFG.key || !window.supabase) return false;
   sb = supabase.createClient(CFG.url, CFG.key, {auth:{persistSession:true,autoRefreshToken:true}});
   // query.all(): every matching row. Supabase (PostgREST «max rows») returns at most 1 000 rows per request,
   // whatever .limit() asks — a plant with years of feeding has far more — so read page by page.
@@ -632,7 +623,8 @@ function newPasswordForm(){
 }
 
 async function boot(){
-  if(!initClient()){ show("setup"); return; }
+  try{ localStorage.removeItem("lp-url"); localStorage.removeItem("lp-key"); }catch(_){}   // settings saved by older versions
+  if(!initClient()){ show("login"); setMsg("#login-msg","err","Η εφαρμογή δεν μπόρεσε να φορτώσει. Έλεγξε τη σύνδεση στο internet και ανανέωσε τη σελίδα."); return; }
   const { data:{ session } } = await sb.auth.getSession();
   sb.auth.onAuthStateChange((e, s)=>{
     if(!s) { state.user=null; show("login"); }
@@ -1414,7 +1406,7 @@ async function renderDashboard(){
   main.innerHTML = `<div class="page-head"><div>
       <h1 class="page-title">Σήμερα</h1>
       <div class="sub">${new Date().toLocaleDateString("el-GR",{weekday:"long",day:"numeric",month:"long",year:"numeric"})}</div>
-    </div>${canWrite()?`<div class="quick"><button class="btn" onclick="go('feeding')">Τροφοδοσία</button><button class="btn primary" onclick="go('production')">＋ Παραγωγή ημέρας</button></div>`:""}</div>
+    </div>${canWrite()?`<div class="quick"><button class="btn" data-go="feeding">Τροφοδοσία</button><button class="btn primary" data-go="production">＋ Παραγωγή ημέρας</button></div>`:""}</div>
     <section class="scene-panel" aria-label="Η μονάδα"><div class="scene-wrap" id="dash-scene"></div></section>
     <div class="stats" id="dash-stats"></div>
     <div class="today-grid" id="dash-units"><div class="empty">Φόρτωση…</div></div>
@@ -1463,7 +1455,7 @@ async function renderDashboard(){
       const L=lab.filter(a=>a.parameter&&a.parameter.code===code&&a.sample&&a.sample.unit_id===u.id&&a.value!=null).map(a=>({t:tsOf(a),v:Number(a.value),p:a.parameter})).sort((a,b)=>a.t-b.t);
       if(!L.length) return "";
       const cur=L[L.length-1], prev=L[L.length-2], st=rangeState(cur.v,cur.p), fmt=v=>Number(v.toFixed(dec)).toLocaleString("el-GR");
-      return `<tr data-code="${code}"><th>${lbl}</th><td class="num"><span style="color:${stColor(st)}">${st==="crit"||st==="warn"?"⚠ ":""}${fmt(cur.v)}</span> ${trendArrow(cur.v,prev&&prev.v,dec)}</td>`
+      return `<tr data-code="${esc(code)}"><th>${lbl}</th><td class="num"><span style="color:${stColor(st)}">${st==="crit"||st==="warn"?"⚠ ":""}${fmt(cur.v)}</span> ${trendArrow(cur.v,prev&&prev.v,dec)}</td>`
         + `<td>${sparkline(L,{min:cur.p.ideal_min,max:cur.p.ideal_max,label:lbl,unit:cur.p.default_unit,fmt,color:stColor(st)})}</td></tr>`;
     }).join("");
     const dailyRows=[["CH₄ παραγωγής","ch4_pct",1,50,null,"%",8],["Θερμοκρασία","digester_temp_c",1,null,null,"°C",4]].map(([lbl,k,dec,mn,mx,un,minSpan])=>{
@@ -1484,7 +1476,7 @@ async function renderDashboard(){
       ${groups.length?`<div class="uc-diag">${groups.slice(0,2).map(g=>`<span class="badge ${g.sev==="critical"?"high":"warnb"}">${esc(g.title)}</span>`).join(" ")}</div>`:""}
       <div class="uc-kpis">${kpis}</div>
       ${missing.length?`<div class="hint warn small" style="margin:10px 0 0">${missing.map(esc).join("<br>")}</div>`:""}
-      ${due.length?`<div class="uc-maint small">${due.map(m=>`<a href="#" onclick="go('maintenance');return false" class="badge ${maintState(m)==="crit"?"high":"warnb"}">🔧 ${esc(m.task)}: ${m.hours_left<=0?"οφείλεται (+"+fmtNum(-m.hours_left)+" h)":"σε "+fmtNum(m.hours_left)+" h"}</a>`).join(" ")}</div>`:""}
+      ${due.length?`<div class="uc-maint small">${due.map(m=>`<a href="#" data-go="maintenance" class="badge ${maintState(m)==="crit"?"high":"warnb"}">🔧 ${esc(m.task)}: ${m.hours_left<=0?"οφείλεται (+"+fmtNum(-m.hours_left)+" h)":"σε "+fmtNum(m.hours_left)+" h"}</a>`).join(" ")}</div>`:""}
       ${myTasks.length?`<div class="uc-tasks small"><b>📌 Εκκρεμότητες:</b> ${myTasks.map(t=>esc(t.title)).join(" · ")}</div>`:""}
       ${labRows||dailyRows?`<table class="uc-lab"><tbody>${labRows}${dailyRows}</tbody></table><div class="small muted" style="margin-top:2px">Διαγράμματα: τελευταίες 8 εβδομάδες · πράσινη ζώνη = ιδανικό εύρος</div>`:""}
       <div class="uc-issues">${issues||`<div class="small" style="color:var(--ok)">✓ Κανένας ενεργός συναγερμός</div>`}</div>
@@ -1495,7 +1487,7 @@ async function renderDashboard(){
   $("#dash-scene").parentElement.classList.toggle("hidden", !sceneItems.length);
   const plant=act.filter(a=>!a.unit_id || !state.units.some(u=>u.id===a.unit_id));
   $("#dash-plant").innerHTML = plant.length ? `<div class="panel" id="dash-alerts"><h3 style="display:flex;justify-content:space-between;align-items:center">
-      <span>🔔 Γενικοί συναγερμοί (χώνευμα, χωρίς χωνευτή)</span><button class="btn ghost sm" onclick="go('alerts')">Όλες →</button></h3>
+      <span>🔔 Γενικοί συναγερμοί (χώνευμα, χωρίς χωνευτή)</span><button class="btn ghost sm" data-go="alerts">Όλες →</button></h3>
       <div class="body"><ul class="plain-list">${plant.map(a=>`<li>${sevBadge(a.severity)} ${esc(a.message||a.metric||"")}</li>`).join("")}</ul></div></div>` : "";
 }
 function statTile(k,v,color){return `<div class="stat"><div class="k">${esc(k)}</div><div class="v" style="color:${color||'var(--ink)'}">${esc(v)}</div></div>`;}
@@ -1529,7 +1521,7 @@ async function loadSamples(){
   body.innerHTML = (data||[]).length ? table(
     ["Δείγμα","Μονάδα","Τύπος","Κατάσταση","Ημ/νία"],
     data.map(s=>[esc(s.code||"—"),esc(s.unit?.name||"—"),SAMPLE_KIND[s.kind]||s.kind,
-      `<span class="badge st">${STATUS[s.status]||s.status}</span>`,fmtDate(s.taken_at)]),
+      `<span class="badge st">${esc(STATUS[s.status]||s.status)}</span>`,fmtDate(s.taken_at)]),
     data.map(s=>()=>openSample(s.id))
   ) : `<div class="empty">Κανένα δείγμα. ${canWrite()?"Πάτησε «Νέο δείγμα».":""}</div>`;
 }
@@ -1554,9 +1546,9 @@ async function openSample(id){
   const main=$("#main");
   main.innerHTML = `<div class="page-head">
       <div>
-        <button class="btn ghost sm" onclick="go(state.view==='dashboard'?'samples':state.view)">← Πίσω</button>
+        <button class="btn ghost sm" data-go="__back">← Πίσω</button>
         <h1 class="page-title" style="margin-top:8px">Δείγμα ${esc(s.code||"—")}</h1>
-        <div class="sub">${esc(s.unit?.name||"—")} · ${SAMPLE_KIND[s.kind]||s.kind} · ${fmtDate(s.taken_at)} · <span class="badge st">${STATUS[s.status]||s.status}</span></div>
+        <div class="sub">${esc(s.unit?.name||"—")} · ${esc(SAMPLE_KIND[s.kind]||s.kind)} · ${fmtDate(s.taken_at)} · <span class="badge st">${esc(STATUS[s.status]||s.status)}</span></div>
       </div>
       ${canWrite()?`<div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn" id="btn-edit-sample">✎ Στοιχεία δείγματος</button>
         <button class="btn danger" id="btn-del-sample">✕ Διαγραφή δείγματος</button><button class="btn primary" id="btn-add-an">＋ Προσθήκη ανάλυσης</button></div>`:""}
@@ -1565,7 +1557,7 @@ async function openSample(id){
     <div class="panel" style="margin-bottom:16px"><h3>Αναλύσεις</h3><div class="body" id="an-body"></div></div>
     <div class="panel"><h3 style="display:flex;justify-content:space-between;align-items:center">
         <span>Αρχεία & φωτογραφίες</span>
-        ${canWrite()?`<label class="btn sm primary" style="margin:-4px 0">＋ Μεταφόρτωση<input type="file" id="file-input" style="display:none"></label>`:""}
+        ${canWrite()?`<label class="btn sm primary" style="margin:-4px 0">＋ Μεταφόρτωση<input type="file" id="file-input" accept=".pdf,.jpg,.jpeg,.png,.webp,.gif,.heic,.heif,.csv,.txt,.xls,.xlsx,.doc,.docx" style="display:none"></label>`:""}
       </h3><div class="body" id="files-body"><div class="empty">Φόρτωση…</div></div></div>`;
   if(canWrite()){ $("#btn-add-an").onclick=()=>analysisForm(s); $("#btn-edit-sample").onclick=()=>sampleForm(s);
     $("#btn-del-sample").onclick=()=>deleteSample(s,(an||[]).length); }
@@ -1592,9 +1584,17 @@ async function loadFiles(sample){
     const d=$(`#files-body [data-delf="${f.id}"]`); if(d) d.onclick=()=>deleteFile(sample,f);
   });
 }
+// Same list as the storage bucket (migration 0016): documents and photos only — never HTML / SVG / scripts.
+const UPLOAD_OK=/\.(pdf|jpe?g|png|webp|gif|heic|heif|csv|txt|xlsx?|docx?)$/i, PHOTO_OK=/\.(jpe?g|png|webp|gif|heic|heif)$/i;
+function uploadRefused(file, photo){
+  if(!(photo?PHOTO_OK:UPLOAD_OK).test(file.name||"")) return photo ? "Μόνο φωτογραφίες (JPG, PNG, WEBP, HEIC)." : "Επιτρέπονται PDF, φωτογραφίες, Excel/CSV, Word και κείμενο.";
+  if(/html|svg|xml|javascript/i.test(file.type||"")) return "Αυτός ο τύπος αρχείου δεν επιτρέπεται.";
+  if(file.size>15*1024*1024) return photo ? "Η φωτογραφία ξεπερνά τα 15MB." : "Το αρχείο ξεπερνά τα 15MB.";
+  return "";
+}
 async function uploadFile(sample, file){
   if(!file) return;
-  if(file.size>15*1024*1024) return toast("Το αρχείο ξεπερνά τα 15MB.");
+  const refused=uploadRefused(file); if(refused) return toast(refused);
   const safe=file.name.replace(/[^\w.\-]+/g,"_");
   const path=`${state.tenantId}/${sample.id}/${Date.now()}_${safe}`;
   toast("Μεταφόρτωση…");
@@ -1852,7 +1852,7 @@ async function renderMonthly(){
   const defM=localMonth();
   const tname=((state.tenants||[]).find(x=>x.id===state.tenantId)||{}).name||"";
   main.innerHTML=`<div class="page-head">
-      <div><button class="btn ghost sm" onclick="go('reports')">← Reports</button>
+      <div><button class="btn ghost sm" data-go="reports">← Reports</button>
         <h1 class="page-title" style="margin-top:8px">Μηνιαία αναφορά</h1>
         <div class="sub">Επίσημη σύνοψη μετρήσεων ανά μονάδα & παράμετρο — ${esc(tname)}</div></div>
       <div style="display:flex;gap:10px;align-items:flex-end">
@@ -2099,7 +2099,7 @@ async function renderParams(){
     list.map(p=>{
       const global=!p.tenant_id;
       const act=!isAdmin()?"":global
-        ? `<button class="btn ghost sm" data-copy="${p.code}">Προσαρμογή</button>`
+        ? `<button class="btn ghost sm" data-copy="${esc(p.code)}">Προσαρμογή</button>`
         : `<span style="display:flex;gap:6px;justify-content:flex-end"><button class="btn ghost sm" data-edit="${p.id}">✎</button><button class="btn ghost sm danger" data-del="${p.id}">✕</button></span>`;
       return [`<code>${esc(p.code)}</code>`,esc(p.label_el||"—"),esc(p.default_unit||"—"),
         p.ideal_min??"—",p.ideal_max??"—",
@@ -2109,7 +2109,7 @@ async function renderParams(){
   ) : `<div class="empty">Καμία παράμετρος. Τρέξε το db/seed.sql ή πρόσθεσε νέα.</div>`;
   list.forEach(p=>{
     const e=$(`#params-body [data-edit="${p.id}"]`); if(e) e.onclick=()=>paramForm(p);
-    const c=$(`#params-body [data-copy="${p.code}"]`); if(c) c.onclick=()=>paramForm({...p,id:null,tenant_id:state.tenantId});
+    const c=$(`#params-body [data-copy="${CSS.escape(p.code)}"]`); if(c) c.onclick=()=>paramForm({...p,id:null,tenant_id:state.tenantId});
     const d=$(`#params-body [data-del="${p.id}"]`); if(d) d.onclick=async()=>{
       if(!confirm(`Διαγραφή παραμέτρου «${p.label_el||p.code}»;`))return;
       const{error}=await sb.from("parameters").delete().eq("id",p.id);
@@ -2262,7 +2262,7 @@ async function renderAudit(){
   body.innerHTML=(data||[]).length? table(
     ["Ημ/νία","Χρήστης","Ενέργεια","Οντότητα"],
     data.map(a=>[new Date(a.created_at).toLocaleString("el-GR"),esc(a.actor?.email||"—"),
-      `<span class="badge ${a.action==='delete'?'high':a.action==='insert'?'ok':'st'}">${ACT[a.action]||a.action}</span>`,
+      `<span class="badge ${a.action==='delete'?'high':a.action==='insert'?'ok':'st'}">${esc(ACT[a.action]||a.action)}</span>`,
       ENT[a.entity]||esc(a.entity||"—")])
   ) : `<div class="empty">Καμία καταγεγραμμένη ενέργεια ακόμα.</div>`;
 }
@@ -2400,7 +2400,7 @@ async function renderSettings(){
       <div class="field"><label>Όνομα πελάτη</label><input class="input" id="set-name" value="${esc(t.name||"")}"></div>
       <div class="field"><label>Χρώμα (brand)</label>
         <div style="display:flex;gap:10px;align-items:center">
-          <input type="color" id="set-color" value="${col}" style="width:54px;height:38px;border:1px solid var(--border);border-radius:8px;background:none">
+          <input type="color" id="set-color" value="${esc(col)}" style="width:54px;height:38px;border:1px solid var(--border);border-radius:8px;background:none">
           <button class="btn sm" id="set-preview">Προεπισκόπηση</button>
           <span class="small muted">Κύριο χρώμα εφαρμογής.</span>
         </div></div>
@@ -3564,7 +3564,7 @@ const SHIFT = {morning:"Πρωινή (06–14)", afternoon:"Απογευματι
 const INC_KIND = {chp_trip:"Trip ΣΗΘ", gas_leak:"Διαρροή βιοαερίου", overpressure:"Υπερπίεση / βαλβίδα ασφαλείας", blackout:"Μπλακ άουτ",
   foam:"Αφρισμός χωνευτή", fire:"Πυρκαγιά", injury:"Τραυματισμός / δηλητηρίαση", frost:"Παγετός", spill:"Διαρροή υγρών / χωνεύματος", other:"Άλλο"};
 const INC_SEV = {minor:"Μικρό", major:"Σοβαρό", emergency:"Έκτακτη ανάγκη"};
-const incSevBadge = s => s==="emergency" ? `<span class="badge high">⛔ ${INC_SEV[s]}</span>` : s==="major" ? `<span class="badge warnb">⚠ ${INC_SEV[s]}</span>` : `<span class="badge st">${INC_SEV[s]||s}</span>`;
+const incSevBadge = s => s==="emergency" ? `<span class="badge high">⛔ ${INC_SEV[s]}</span>` : s==="major" ? `<span class="badge warnb">⚠ ${INC_SEV[s]}</span>` : `<span class="badge st">${esc(INC_SEV[s]||s)}</span>`;
 // shift containing a moment: night 22:00–06:00 belongs to the date it started
 function shiftOf(d=new Date()){
   const h=d.getHours(), x=new Date(d);
@@ -3703,7 +3703,7 @@ async function loadShiftLog(){
   const box=$("#sh-log"); if(!box) return;
   const { data } = await sb.from("shift_log").select("*").eq("tenant_id",state.tenantId).gte("shift_date",daysAgoDate(14))
     .order("created_at",{ascending:false}).limit(200);
-  box.innerHTML = (data||[]).length ? `<div class="shift-log">${data.map(e=>`<article class="shift-entry"><header><b>${fmtDate(e.shift_date)} · ${SHIFT[e.shift]||e.shift}</b>
+  box.innerHTML = (data||[]).length ? `<div class="shift-log">${data.map(e=>`<article class="shift-entry"><header><b>${fmtDate(e.shift_date)} · ${esc(SHIFT[e.shift]||e.shift)}</b>
       <span class="small muted">${esc(personName(e.created_by))} · ${fmtDateTime(e.created_at)}</span>${canWrite()?rowActs("sl",e.id):""}</header><div class="pre">${esc(e.body)}</div></article>`).join("")}</div>`
     : `<div class="empty">Καμία παράδοση τις τελευταίες 14 ημέρες.</div>`;
   const byId=id=>(data||[]).find(e=>e.id===id);
@@ -3788,7 +3788,8 @@ function incidentForm(i, preset){
     if(!id) id=res.data && res.data.id;
     const file=$("#if-photo").files[0];
     if(file && id){
-      if(file.size>15*1024*1024) toast("Η φωτογραφία ξεπερνά τα 15MB — δεν ανέβηκε.");
+      const refused=uploadRefused(file, true);
+      if(refused) toast(refused+" Δεν ανέβηκε.");
       else { const path=`${state.tenantId}/incidents/${id}/${Date.now()}_${file.name.replace(/[^\w.\-]+/g,"_")}`;
         const { error:ue } = await sb.storage.from("attachments").upload(path, file, {contentType:file.type||undefined});
         if(ue) toast("Το συμβάν αποθηκεύτηκε, η φωτογραφία όχι: "+ue.message);
@@ -4489,27 +4490,6 @@ function promptMfa(user){
 
 /* ============================ auth UI wiring ============================ */
 let authMode="login";
-// Accepts the API URL, a dashboard link (…/dashboard/project/<ref>…) or the bare project ref.
-function normSupabaseUrl(v){
-  v=String(v||"").trim();
-  const m=v.match(/supabase\.com\/dashboard\/project\/([a-z0-9]{20})/i)||v.match(/^([a-z0-9]{20})$/i);
-  return m ? `https://${m[1].toLowerCase()}.supabase.co` : v.replace(/\/+$/,"");
-}
-// The secret / service_role key bypasses all row-level security: never let it into a browser.
-function isSecretSupabaseKey(k){
-  if(/^sb_secret_/i.test(k)) return true;
-  try{ return JSON.parse(atob(k.split(".")[1].replace(/-/g,"+").replace(/_/g,"/"))).role==="service_role"; }catch(e){ return false; }
-}
-$("#su-save").onclick=()=>{
-  const url=normSupabaseUrl($("#su-url").value), key=$("#su-key").value.trim();
-  $("#su-url").value=url;
-  if(!url||!key) return setMsg("#setup-msg","err","Συμπλήρωσε URL και anon key.");
-  if(!/^https:\/\/[^\s/]+$/.test(url)) return setMsg("#setup-msg","err","Το URL πρέπει να είναι της μορφής https://xxxx.supabase.co (Project Settings → API).");
-  if(isSecretSupabaseKey(key)) return setMsg("#setup-msg","err","Αυτό είναι το μυστικό κλειδί (service_role / secret) — δεν μπαίνει ποτέ σε browser. Βάλε το anon / publishable key.");
-  localStorage.setItem("lp-url",url); localStorage.setItem("lp-key",key);
-  CFG.url=url; CFG.key=key; setMsg("#setup-msg","ok","Αποθηκεύτηκε…"); boot();
-};
-$("#li-reconf").onclick=()=>{ $("#su-url").value=CFG.url; $("#su-key").value=CFG.key; show("setup"); };
 $("#li-mode").onclick=()=>{
   authMode = authMode==="login" ? "signup" : "login";
   const isLogin = authMode==="login";
@@ -4578,7 +4558,10 @@ $("#nav-logout").onclick=async()=>{ await sb.auth.signOut(); location.reload(); 
 $$(".nav-item[data-view]").forEach(b=>b.onclick=()=>go(b.dataset.view));
 $("#menu-btn").onclick=()=>{ $("#sidebar").classList.toggle("open"); $("#scrim").classList.toggle("hidden"); };
 $("#scrim").onclick=()=>{ $("#sidebar").classList.remove("open"); $("#scrim").classList.add("hidden"); };
-window.go=go; window.state=state;   // used by inline back button
+window.go=go; window.state=state;
+// navigation links inside rendered views: data-go="<view>" (no inline handlers — the CSP forbids them)
+document.addEventListener("click", e=>{ const t=e.target.closest("[data-go]"); if(!t) return;
+  e.preventDefault(); const v=t.dataset.go; go(v==="__back" ? (state.view==="dashboard"?"samples":state.view) : v); });
 
 /* ============================ i18n (EL ⇄ EN) ============================
    Greek is the source language. When LANG==="en" we translate UI text nodes
@@ -4597,9 +4580,7 @@ const I18N = {
   "Πλατφόρμα εργαστηριακών αναλύσεων":"Lab-analysis platform","Email":"Email","Κωδικός":"Password",
   "Είσοδος":"Sign in","Σύνδεση…":"Signing in…","Δημιουργία…":"Creating…",
   "Δεν έχεις λογαριασμό; Εγγραφή":"No account? Sign up","Έχεις ήδη λογαριασμό; Είσοδος":"Have an account? Sign in",
-  "Δημιουργία λογαριασμού":"Create account","Αλλαγή Supabase ρυθμίσεων":"Change Supabase settings",
-  "Supabase URL":"Supabase URL","Supabase anon key":"Supabase anon key","Αποθήκευση & σύνδεση":"Save & connect",
-  "Έλεγξε το email σου για επιβεβαίωση, μετά κάνε είσοδο.":"Check your email to confirm, then sign in.",
+  "Δημιουργία λογαριασμού":"Create account","Έλεγξε το email σου για επιβεβαίωση, μετά κάνε είσοδο.":"Check your email to confirm, then sign in.",
   "Λάθος email ή κωδικός.":"Wrong email or password.",
   // common buttons / words
   "Αποθήκευση":"Save","Άκυρο":"Cancel","Δημιουργία":"Create","Επιβεβαίωση":"Confirm","Επαλήθευση":"Verify",

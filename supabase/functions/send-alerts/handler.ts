@@ -5,9 +5,18 @@ import { type AlertRow, buildDigests, type RecipientRow } from "./digest.ts";
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
 
+// Constant-time comparison: the time taken does not reveal how much of the secret matched.
+function sameSecret(given: string | null, expected: string): boolean {
+  const a = new TextEncoder().encode(given ?? ""), b = new TextEncoder().encode(expected);
+  let diff = a.length ^ b.length;
+  for (let i = 0; i < b.length; i++) diff |= (a[i] ?? 0) ^ b[i];
+  return diff === 0;
+}
+
 export async function handler(req: Request): Promise<Response> {
   const cronSecret = Deno.env.get("CRON_SECRET");
-  if (!cronSecret || req.headers.get("x-cron-secret") !== cronSecret) {
+  if (req.method !== "POST") return json({ error: "method not allowed" }, 405);
+  if (!cronSecret || cronSecret.length < 32 || !sameSecret(req.headers.get("x-cron-secret"), cronSecret)) {
     return json({ error: "forbidden" }, 403);
   }
   const resendKey = Deno.env.get("RESEND_API_KEY");

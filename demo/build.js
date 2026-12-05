@@ -10,15 +10,18 @@ const mock = fs.readFileSync(path.join(__dirname, "mock.js"), "utf8");
 const red3 = fs.readFileSync(path.join(root, "lib", "red3.js"), "utf8");
 
 function replaceOnce(from, to, what) {
-  const n = typeof from === "string" ? html.split(from).length - 1 : (html.match(from) || []).length;
+  const n = typeof from === "string" ? html.split(from).length - 1 : (html.match(from) ? 1 : 0);   // regex: first match
   if (n !== 1) throw new Error(`demo build: expected exactly one ${what}, found ${n}`);
   html = html.replace(from, to);
 }
 // the real supabase-js is replaced by the mock (xlsx stays: Excel export works in the demo)
-replaceOnce(/<script src="https:\/\/cdn\.jsdelivr\.net\/npm\/@supabase\/supabase-js@[^"]+"><\/script>\n?/, "", "supabase-js <script>");
+replaceOnce(/<script src="lib\/vendor\/supabase-js-[^"]+"[^>]*><\/script>\n?/, "", "supabase-js <script>");
+// the vendored xlsx stays in lib/vendor/: point at it from wherever this page is written
+// (demo/index.html → ../lib/vendor/…, also for DEMO_OUT builds elsewhere)
+const xlsxSrc = () => path.relative(path.dirname(outFile), path.join(root, "lib", "vendor")).split(path.sep).join("/");
 // lib/red3.js is a sibling of index.html in the repo but not of demo/index.html,
 // so inline it (the file stays the single source of truth for the unit tests).
-replaceOnce('<script src="lib/red3.js"></script>', `<script>\n${red3}\n</script>`, "red3 <script>");
+replaceOnce(/<script src="lib\/red3\.js"[^>]*><\/script>/, `<script>\n${red3}\n</script>`, "red3 <script>");
 replaceOnce(/const HARDCODED_URL = "[^"]*";/, 'const HARDCODED_URL = "demo://local";', "HARDCODED_URL");
 replaceOnce(/const HARDCODED_KEY = "[^"]*";/, 'const HARDCODED_KEY = "demo-anon-key";', "HARDCODED_KEY");
 replaceOnce(/<title>[^<]*<\/title>/, "<title>BioGas — DEMO</title>", "<title>");
@@ -44,9 +47,12 @@ if (process.env.DEMO_DATA) {
   outFile = process.env.DEMO_OUT || path.join(__dirname, "private", "index.html");
   fs.mkdirSync(path.dirname(outFile), { recursive: true });
 }
+replaceOnce(/<script src="lib\/vendor\/(xlsx-[^"]+)"[^>]*><\/script>/, `<script src="${xlsxSrc()}/$1"></script>`, "xlsx <script>");
 const idx = html.lastIndexOf("<script>");          // the app script is the last one
 if (idx < 0) throw new Error("demo build: app <script> not found");
 html = html.slice(0, idx) + "<script>\n" + mockFinal + "\n</script>\n" + html.slice(idx);
 
+// CSP + SRI for this page: its own inline scripts (mock, red3, app); no network at all
+html = require(path.join(root, "tools", "security_headers.js")).apply(html, { baseDir: path.dirname(outFile), connect: [], img: [] });
 fs.writeFileSync(outFile, html);
 console.log(`${path.relative(root, outFile)} built (${(html.length / 1024).toFixed(0)} KB)${process.env.DEMO_DATA ? " — REAL DATA, do not publish" : ""}`);

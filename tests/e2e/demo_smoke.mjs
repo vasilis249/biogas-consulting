@@ -6,7 +6,19 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import path from "node:path";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
-const URL = pathToFileURL(path.join(root, "demo/index.html")).href;
+// served over http like GitHub Pages (Subresource Integrity cannot be checked on file:// pages)
+import http from "node:http";
+import { readFile } from "node:fs/promises";
+const TYPES = { ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css", ".png": "image/png", ".svg": "image/svg+xml", ".json": "application/json" };
+const server = http.createServer(async (req, res) => {
+  const p = path.normalize(decodeURIComponent(new globalThis.URL(req.url, "http://x").pathname)).replace(/^([/\\])+/, "");
+  const f = path.join(root, p);
+  if (!f.startsWith(root + path.sep)) { res.writeHead(403); return res.end(); }
+  try { const b = await readFile(f); res.writeHead(200, { "content-type": TYPES[path.extname(f)] || "application/octet-stream" }); res.end(b); }
+  catch { res.writeHead(404); res.end(); }
+});
+await new Promise(r => server.listen(0, "127.0.0.1", r));
+const URL = `http://127.0.0.1:${server.address().port}/demo/index.html`;
 const SHOTS = process.env.SHOTS;
 const fails = [];
 const check = (cond, msg) => { console.log(`${cond ? "  ✔" : "  ✘"} ${msg}`); if (!cond) fails.push(msg); };
@@ -28,6 +40,19 @@ const badge = () => page.$eval("#alert-badge", b => b.classList.contains("hidden
 await page.goto(URL, { waitUntil: "load" });
 await sleep(1200);
 
+console.log("Security: CSP blocks injected script; libraries pass SRI");
+{
+  const r = await page.evaluate(async () => {
+    const v = []; document.addEventListener("securitypolicyviolation", e => v.push(e.violatedDirective));
+    const d = document.createElement("div"); d.innerHTML = '<img src="data:," onerror="window.__pwned=1">'; document.body.append(d);
+    const sc = document.createElement("script"); sc.textContent = "window.__pwned2=1"; document.body.append(sc);
+    setTimeout("window.__pwned3=1", 0);                          // string → eval: needs 'unsafe-eval'
+    await new Promise(res => setTimeout(res, 300)); d.remove(); sc.remove();
+    return { p1: window.__pwned, p2: window.__pwned2, p3: window.__pwned3, v, xlsx: typeof XLSX, framed: !!document.getElementById("anti-frame") };
+  });
+  check(!r.p1 && !r.p2 && !r.p3 && r.v.length >= 3, `injected onerror / <script> / eval do not run (violations: ${r.v.join(", ")})`);
+  check(r.xlsx === "object" && !r.framed, "vendored xlsx loaded with SRI; anti-framing guard lifted in the top window");
+}
 console.log("Σήμερα (dashboard)");
 const dashTiles = await page.$$eval(".stat", s => s.map(x => [x.querySelector(".k").textContent, x.querySelector(".v").textContent]));
 const activeTile = dashTiles.find(t => t[0] === "Ενεργοί συναγερμοί");
@@ -835,6 +860,6 @@ for (const W of [1280, 1024, 390]) {
   check(!off.length, `${W}px: every ✎ / ✕ visible without sideways scrolling${off.length ? " — off-screen: " + off.join(", ") : ""}`);
 }
 check(errors.length === 0, `no JavaScript errors${errors.length ? ": " + errors.join(" | ") : ""}`);
-await browser.close();
+await browser.close(); server.close();
 console.log(fails.length ? `\n${fails.length} CHECK(S) FAILED` : "\nALL DEMO E2E CHECKS PASSED");
 process.exit(fails.length ? 1 : 0);

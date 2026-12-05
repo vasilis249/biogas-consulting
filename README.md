@@ -17,14 +17,17 @@
 ## Stack
 - **Frontend:** ένα `index.html` + vanilla JS (ESM), χωρίς build.
 - **Backend:** [Supabase](https://supabase.com) — PostgreSQL + Auth + Storage + Row-Level Security.
-- **Libs (CDN):** `@supabase/supabase-js`, `xlsx` (SheetJS).
+- **Libs:** `@supabase/supabase-js`, `xlsx` (SheetJS) — στο `lib/vendor/`, όχι από CDN (επαληθευμένα με το npm, SRI).
 
-Η απομόνωση των πελατών επιβάλλεται στη **βάση** (RLS), όχι στο frontend.
+Η απομόνωση των πελατών επιβάλλεται στη **βάση** (RLS), όχι στο frontend. Ασφάλεια, έλεγχοι και
+ρυθμίσεις Supabase: [`docs/SECURITY.md`](docs/SECURITY.md).
 
 ## Δομή
 ```
 index.html                      # όλη η εφαρμογή
 lib/red3.js                     # RED III υπολογιστής GHG (καθαρό module, χωρίς DOM)
+lib/vendor/                     # supabase-js, xlsx (αντίγραφα του npm, βλ. README εκεί)
+tools/security_headers.js       # CSP + SRI στο index.html — τρέξε μετά από κάθε αλλαγή του
 db/schema.sql                   # schema + RLS (Φάσεις 1–4, εκτός Storage)
 db/seed.sql                     # default παράμετροι
 db/migrations/0003_phase3.sql   # invitations + audit triggers
@@ -35,6 +38,7 @@ db/migrations/0012_shift_incidents_maintenance.sql # βάρδια, συμβάν�
 db/migrations/0013_unit_chp_efficiency.sql       # η_el ΣΗΘ ανά μονάδα (αντί για σταθερό 40%)
 db/migrations/0014_unit_digesters.sql            # λίστα χωνευτών ανά μονάδα (εικόνα 3D, συνολικός όγκος)
 db/migrations/0015_account_guard.sql             # ο χρήστης μένει στον πελάτη του· πρόσκληση μόνο με επιβεβαιωμένο email
+db/migrations/0016_hardening.sql                 # 2FA επιβάλλεται από τη βάση, τίποτα για anon, αρχείο ενεργειών, όρια συνημμένων
 docs/DESIGN.md                  # αρχιτεκτονική, data model, roadmap
 ```
 
@@ -57,7 +61,7 @@ docs/DESIGN.md                  # αρχιτεκτονική, data model, roadma
 2. SQL editor: τρέξε `db/schema.sql`, μετά `db/seed.sql`, μετά `db/migrations/0004_phase4_storage.sql`.
    Υπάρχουσα εγκατάσταση: τρέξε μόνο τις νέες migrations με τη σειρά (π.χ. `db/migrations/0010_production_integrity_roles.sql`) — είναι idempotent.
 3. Signup τον εαυτό σου· `update public.profiles set is_platform_admin = true where email = '…';`
-4. Άνοιξε το `index.html`, βάλε URL + anon key, login.
+4. Στο `index.html` βάλε `HARDCODED_URL` / `HARDCODED_KEY` (publishable key), τρέξε `node tools/security_headers.js`, login.
 
 Αναλυτικά: [`docs/DESIGN.md`](docs/DESIGN.md).
 
@@ -89,7 +93,13 @@ node --experimental-strip-types --test tests/digest.test.mjs   # alert e-mail di
 node --test tests/red3.test.mjs                      # RED III calculator vs official Annex VI tables
 ```
 ```bash
-deno test --allow-env supabase/functions/send-alerts/handler.test.ts
+deno test --allow-env supabase/functions/send-alerts/handler.test.ts   # ή: npx -y deno@2 test …
+```
+```bash
+node --test tests/security.test.mjs                  # CSP, SRI, χωρίς inline handlers / μυστικά κλειδιά
+```
+```bash
+node tests/e2e/login_page.mjs                        # η πραγματική σελίδα: CSP, frame, όνομα χρήστη
 ```
 ```bash
 node demo/build.js && node tests/e2e/demo_smoke.mjs  # UI end-to-end (needs: npm i -D playwright)

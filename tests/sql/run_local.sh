@@ -54,12 +54,13 @@ psqlx -d fresh -f tests/sql/test_phase12.sql
 psqlx -d fresh -f tests/sql/test_phase13.sql
 psqlx -d fresh -f tests/sql/test_phase14.sql
 psqlx -d fresh -f tests/sql/test_phase15.sql
+psqlx -d fresh -f tests/sql/test_phase16.sql
 
 echo "▶ supabase/migrations as the GitHub integration runs them (one transaction per file)"
 psqlx -d postgres -c "create database ghint"
 psqlx -d ghint -f tests/sql/supabase_shim.sql
 for f in supabase/migrations/*.sql; do
-  grep -q "storage\.buckets" "$f" && continue          # needs Supabase Storage — not in plain Postgres
+  case "$f" in *_storage.sql) continue;; esac          # needs Supabase Storage — not in plain Postgres
   psqlx -d ghint --single-transaction -f "$f" >/dev/null
 done
 psqlx -d ghint -At -f tests/sql/fingerprint.sql | diff -q - "$W/fresh.fp" >/dev/null \

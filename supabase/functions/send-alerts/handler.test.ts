@@ -7,7 +7,7 @@ import { handler } from "./handler.ts";
 const SB = "http://sb.test";
 Deno.env.set("SUPABASE_URL", SB);
 Deno.env.set("SUPABASE_SERVICE_ROLE_KEY", "service-key");
-Deno.env.set("CRON_SECRET", "s3cret");
+Deno.env.set("CRON_SECRET", "test-cron-secret-0123456789abcdef0123");   // ≥ 32 characters, as required
 Deno.env.set("RESEND_API_KEY", "re_test");
 Deno.env.set("ALERTS_FROM", "BioGas <alerts@example.gr>");
 Deno.env.set("APP_URL", "https://app.example.gr");
@@ -46,7 +46,7 @@ function stubFetch(opts: { resendStatus?: number } = {}) {
   return { calls, restore: () => (globalThis.fetch = original) };
 }
 
-const call = (secret = "s3cret") =>
+const call = (secret = "test-cron-secret-0123456789abcdef0123") =>
   handler(new Request("http://fn/send-alerts", { method: "POST", headers: { "x-cron-secret": secret } }));
 
 Deno.test("rejects requests without the cron secret", async () => {
@@ -56,6 +56,17 @@ Deno.test("rejects requests without the cron secret", async () => {
     assertEquals(res.status, 403);
     assertEquals(net.calls.length, 0);
   } finally { net.restore(); }
+});
+
+Deno.test("rejects other methods and a configured secret shorter than 32 characters", async () => {
+  const net = stubFetch(), saved = Deno.env.get("CRON_SECRET")!;
+  try {
+    const get = await handler(new Request("http://fn/send-alerts", { method: "GET", headers: { "x-cron-secret": saved } }));
+    assertEquals(get.status, 405);
+    Deno.env.set("CRON_SECRET", "short");
+    assertEquals((await call("short")).status, 403);
+    assertEquals(net.calls.length, 0);
+  } finally { Deno.env.set("CRON_SECRET", saved); net.restore(); }
 });
 
 Deno.test("queries only pending alarms, e-mails each recipient, marks them e-mailed", async () => {

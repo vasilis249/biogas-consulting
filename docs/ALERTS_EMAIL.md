@@ -25,7 +25,7 @@ supabase link --project-ref <project-ref>
 ```
 
 ```bash
-supabase secrets set RESEND_API_KEY=re_xxx ALERTS_FROM="BioGas Alerts <alerts@to-domain-sou.gr>" CRON_SECRET=<τυχαίο-μακρύ-string> APP_URL=https://<το-url-της-πλατφόρμας>
+supabase secrets set RESEND_API_KEY=re_xxx ALERTS_FROM="BioGas Alerts <alerts@to-domain-sou.gr>" CRON_SECRET=$(openssl rand -hex 32) APP_URL=https://<το-url-της-πλατφόρμας>
 ```
 
 ```bash
