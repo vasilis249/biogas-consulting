@@ -590,6 +590,53 @@ check(bDays >= 330, `12 months: every logged day is in the chart (${bDays} days)
 await page.click("#fl-chart .tc-tbl"); await page.click('#fl-chart [data-days="30"]');
 await page.evaluate(() => { const D = window.__BIOGAS_DEMO_DB__; D.feeding = D.feeding.filter(f => !String(f.id).startsWith("bulk-")); });
 
+console.log("Click a day in the chart → the day in detail, editable");
+{
+const isoFromTitle = t => { const M = { Ιανουαρίου: 1, Φεβρουαρίου: 2, Μαρτίου: 3, Απριλίου: 4, Μαΐου: 5, Ιουνίου: 6, Ιουλίου: 7, Αυγούστου: 8, Σεπτεμβρίου: 9, Οκτωβρίου: 10, Νοεμβρίου: 11, Δεκεμβρίου: 12 };
+  const m = t.match(/(\d+) (\S+) (\d{4})/); return `${m[3]}-${String(M[m[2]]).padStart(2, "0")}-${String(m[1]).padStart(2, "0")}`; };
+await go("feeding"); await waitFor(async () => (await page.$("#fl-chart .tc-col")) !== null);
+check(/Πάτα σε μια ημέρα/.test(await page.$eval("#fl-chart .tc-note", e => e.textContent)), "the chart says a day can be opened");
+await page.focus("#fl-chart .tc-scroll svg"); await page.keyboard.press("ArrowLeft"); await page.keyboard.press("ArrowLeft"); await page.keyboard.press("Enter");
+await waitFor(async () => (await page.$(".modal .dm-unit")) !== null);
+const fTitle = await page.$eval(".modal h3", e => e.textContent), fDay = isoFromTitle(fTitle);
+const unitsShown = await page.$$eval(".modal .dm-unit", s => s.map(x => x.dataset.unit));
+const dbUnits = await db(d => [...new Set(window.__BIOGAS_DEMO_DB__.feeding.filter(f => f.feed_date === d).map(f => f.unit_id))], fDay);
+check(/^Τροφοδοσία — /.test(fTitle) && unitsShown.length === dbUnits.length, `Enter opens «${fTitle}» with every digester fed that day (${unitsShown.length})`);
+const secInfo = await page.$$eval(".modal .dm-unit", s => s.map(x => [x.dataset.unit, x.querySelectorAll(".dm-m").length]));
+const dmU = (secInfo.find(x => x[1] > 0) || secInfo[0])[0], sec = `.modal .dm-unit[data-unit="${dmU}"]`;
+const before = await db(({ d, u }) => window.__BIOGAS_DEMO_DB__.feeding.filter(f => f.feed_date === d && f.unit_id === u).map(f => [f.feedstock_id, Number(f.mass_t)]), { d: fDay, u: dmU });
+const firstFs = before[0][0];
+await page.fill(`${sec} .dm-m[data-i="0"]`, "12.5"); await page.dispatchEvent(`${sec} .dm-m[data-i="0"]`, "change"); await sleep(200);
+await page.selectOption(`${sec} select`, "fs-glycerin"); await page.fill(`${sec} input[placeholder="t"]`, "1.5"); await page.click(`${sec} [data-add]`); await sleep(200);
+if (before.length > 1) { await page.click(`${sec} [data-rm="1"]`); await sleep(200); }
+await page.fill(`${sec} .dm-note`, "Διόρθωση από το διάγραμμα"); await page.click(`${sec} [data-save]`); await sleep(800);
+const after = await db(({ d, u }) => window.__BIOGAS_DEMO_DB__.feeding.filter(f => f.feed_date === d && f.unit_id === u).map(f => [f.feedstock_id, Number(f.mass_t)]), { d: fDay, u: dmU });
+const note = await db(({ d, u }) => (window.__BIOGAS_DEMO_DB__.feeding_notes.find(n => n.feed_date === d && n.unit_id === u) || {}).note, { d: fDay, u: dmU });
+check(after.find(r => r[0] === firstFs)?.[1] === 12.5 && after.some(r => r[0] === "fs-glycerin" && r[1] === 1.5)
+  && after.length === before.length - (before.length > 1 ? 1 : 0) + 1 && note === "Διόρθωση από το διάγραμμα",
+  `in the window: tonnes changed, a substrate added and one removed, note saved (${before.length} → ${after.length} lines)`);
+check((await page.$(".modal .dm-unit")) !== null && /12,5|12\.5/.test(await page.$eval(sec, e => e.innerHTML)), "the window stays open with the saved values");
+await page.click(`${sec} [data-delday]`); await sleep(800);
+check(!(await db(({ d, u }) => window.__BIOGAS_DEMO_DB__.feeding.some(f => f.feed_date === d && f.unit_id === u), { d: fDay, u: dmU })), "«Διαγραφή ημέρας» removes that digester's feeding of the day");
+await page.click(".modal .foot .btn"); await sleep(300);
+// production: click a column → window → delete one record, ✎ opens the usual form
+await go("production"); await waitFor(async () => (await page.$("#pr-chart .tc-col")) !== null);
+const pBox = await (await page.$("#pr-chart .tc-scroll")).boundingBox();
+await page.mouse.click(pBox.x + pBox.width * 0.7, pBox.y + 120); await waitFor(async () => (await page.$(".modal .dm-unit")) !== null);
+const pDay = isoFromTitle(await page.$eval(".modal h3", e => e.textContent));
+const pRows = await db(d => window.__BIOGAS_DEMO_DB__.production.filter(r => r.log_date === d).length, pDay);
+check(/^Παραγωγή — /.test(await page.$eval(".modal h3", e => e.textContent)) && (await page.$$(".modal [data-del]")).length === pRows,
+  `click on a production column opens the day with ✎ / ✕ for each record (${pRows})`);
+const kwhShown = await page.$eval(".modal .dm-kv", e => e.textContent);
+const kwhDb = await db(d => window.__BIOGAS_DEMO_DB__.production.find(r => r.log_date === d).kwh_el, pDay);
+check(kwhShown.includes(Math.round(kwhDb).toLocaleString("el-GR")), "the window shows the recorded values (kWh)");
+await page.click(".modal [data-del]"); await sleep(800);
+check(await db(d => window.__BIOGAS_DEMO_DB__.production.filter(r => r.log_date === d).length, pDay) === pRows - 1, "a production record deleted from the window");
+await page.click(".modal [data-edit]"); await sleep(400);
+check(await page.inputValue("#prf-date") === pDay, "✎ opens the production form on that day");
+await page.click(".modal .head .btn"); await sleep(200);
+}
+
 console.log("Edit & delete on every entry");
 const T0 = () => db(() => window.__BIOGAS_DEMO_DB__);
 const saveModal = async () => { await page.click(".modal .foot .btn.primary"); await sleep(500); };
@@ -684,6 +731,11 @@ const fs = await page.$eval("input, select", e => parseFloat(getComputedStyle(e)
 check(fs >= 16, `phone: form fields ≥ 16 px, no iOS zoom (${fs}px)`);
 await shot("7-mobile-feeding");
 
+await page.setViewportSize({ width: 390, height: 844 });
+{ await page.evaluate(() => feedingDayModal(daysAgoDate(4))); await waitFor(async () => (await page.$(".modal .dm-unit")) !== null);
+const dmR = await page.evaluate(() => Math.max(...[...document.querySelectorAll(".modal .dm-unit button, .modal .dm-m")].map(e => e.getBoundingClientRect().right)));
+check(dmR <= 390, `phone: every control of the day window is on screen (rightmost ${Math.round(dmR)} px)`);
+await page.evaluate(() => { document.querySelector("#modal-root").innerHTML = ""; }); }
 console.log("Edit / delete buttons reachable without scrolling");
 for (const W of [1280, 1024, 390]) {
   await page.setViewportSize({ width: W, height: 800 }); const off = [];

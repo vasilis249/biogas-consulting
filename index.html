@@ -124,6 +124,25 @@
   /* ---------- modal ---------- */
   .overlay{position:fixed;inset:0;background:rgba(20,28,24,.42);display:flex;align-items:center;justify-content:center;padding:20px;z-index:50}
   .modal{width:100%;max-width:540px;max-height:90vh;overflow:auto}
+  .modal.wide{max-width:780px}
+  .tc-clickable{cursor:pointer}
+  .dm-unit{border:1px solid var(--border);border-radius:var(--radius);padding:14px 16px;margin-bottom:14px}
+  .dm-unit h4{margin:0 0 10px;font-size:15px}
+  .dm-kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:8px 14px;margin-bottom:12px}
+  .dm-kpis div{display:flex;flex-direction:column;gap:2px} .dm-kpis span{font-size:12px;color:var(--muted)} .dm-kpis b{font-size:15px}
+  .dm-tbl{width:100%;border-collapse:collapse;font-size:14px;table-layout:fixed}
+  .dm-tbl .w-t{width:108px} .dm-tbl .w-v{width:64px} .dm-tbl .w-c{width:72px} .dm-tbl .w-x{width:50px}
+  .dm-tbl td:first-child{overflow-wrap:anywhere;white-space:normal;line-height:1.3}
+  .dm-tbl th{font-size:12px;color:var(--muted);text-align:left;font-weight:600;padding:4px 6px;border-bottom:1px solid var(--border)}
+  .dm-tbl td{padding:4px 6px;border-bottom:1px solid var(--border)} .dm-tbl .num{text-align:right;white-space:nowrap}
+  .dm-tbl input.input{width:100%;max-width:96px;text-align:right;padding:6px 8px}
+  .dm-add{display:flex;gap:8px;margin-top:10px;flex-wrap:wrap} .dm-add select{flex:1 1 220px;min-width:0} .dm-add input{width:92px}
+  @media (max-width:560px){ .dm-tbl .opt{display:none} .dm-tbl .w-t{width:80px} .dm-tbl .w-c{width:58px} .dm-tbl .w-x{width:46px}
+    .dm-tbl td,.dm-tbl th{padding:4px 3px} .dm-unit{padding:12px} .dm-add select{flex-basis:100%} .modal.wide .pad{padding:14px} }
+  .dm-act{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+  .dm-prod{margin-top:8px} .dm-note-ro{margin:10px 0 6px}
+  .dm-kv{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:8px 16px;margin:0 0 10px}
+  .dm-kv div{display:flex;flex-direction:column;gap:2px} .dm-kv dt{font-size:12px;color:var(--muted)} .dm-kv dd{margin:0;font-weight:600}
   .modal .head{display:flex;align-items:center;justify-content:space-between;padding:16px 20px;border-bottom:1px solid var(--border)}
   .modal .head h3{margin:0;font-size:17px}
   .modal .pad{padding:20px}
@@ -1089,6 +1108,13 @@ function tcDraw(host, M, pref, cfg){
   const step=dir=>{ if(!dataDays) return show((cur??today)+dir); const i=dataDays.indexOf(cur); show(dataDays[Math.max(0,Math.min(dataDays.length-1,(i<0?dataDays.length-1:i)+dir))]); };
   svg.addEventListener("keydown",ev=>{ if(ev.key==="ArrowLeft"){ step(-1); ev.preventDefault(); } else if(ev.key==="ArrowRight"){ step(1); ev.preventDefault(); } else if(ev.key==="Escape") hide(); });
   scroller.addEventListener("scroll",hide,{passive:true});
+  if(cfg.onDay){                                          // click / tap / Enter: the day in detail
+    svg.classList.add("tc-clickable");
+    const open=d=>{ if(d>=from&&d<=today){ hide(); cfg.onDay(tcDate(d).toISOString().slice(0,10), pref.metric||""); } };
+    svg.addEventListener("click",ev=>open(dayAt(ev)));
+    svg.addEventListener("keydown",ev=>{ if(ev.key==="Enter" && cur!=null){ ev.preventDefault(); open(cur); } });
+    note.textContent=(note.textContent?note.textContent+" · ":"")+"Πάτα σε μια ημέρα για αναλυτικά, αλλαγή ή διαγραφή.";
+  }
   const row=document.createElement("div"); row.className="tc-row"; row.appendChild(ax); scroller.appendChild(svg); row.appendChild(scroller);
   plot.appendChild(row);
   if(scrolls) scroller.scrollLeft=scroller.scrollWidth;           // open on the latest days
@@ -1168,6 +1194,7 @@ function chartFeeding(host){
     .eq("tenant_id",state.tenantId).gte("feed_date",tcSince()).all(); if(error) throw error; return data||[]; });
   const name=id=>(state.feedstockById[id]||{}).name||"(άγνωστο υπόστρωμα)";
   const h=timeChart(host,{key:"feeding", title:"Τροφοδοσία ανά ημέρα", sub:"Τόνοι ανά υπόστρωμα — όπως καταχωρήθηκαν", metrics:tcUnitTabs(),
+    onDay:(date,unit)=>feedingDayModal(date, unit),
     load: async unit=>{
       const all=await rows(), tot={};
       all.forEach(r=>{ const n=name(r.feedstock_id); tot[n]=(tot[n]||0)+(+r.mass_t||0); });
@@ -1197,6 +1224,7 @@ function chartProduction(host){
   const rows=tcFetcher(async()=>{ const { data, error } = await sb.from("production").select("log_date,unit_id,kwh_el,chp_hours,flare_hours,biogas_m3,ch4_pct,digester_temp_c")
     .eq("tenant_id",state.tenantId).gte("log_date",tcSince()).all(); if(error) throw error; return data||[]; });
   const h=timeChart(host,{key:"production", title:"Παραγωγή στον χρόνο", sub:"Ημερήσιες εγγραφές λειτουργίας ανά μονάδα", metrics:PROD_METRICS.map(m=>({key:m.key,label:m.label})),
+    onDay:date=>productionDayModal(date),
     load: async key=>{
       const m=PROD_METRICS.find(x=>x.key===key)||PROD_METRICS[0], all=await rows(), by={};
       all.forEach(r=>{ const v=r[m.key]; if(v==null||v==="") return; (by[r.unit_id]||(by[r.unit_id]={}))[r.log_date]=(+v)*(m.scale||1); });
@@ -2940,6 +2968,146 @@ async function openFeedingDay(unit,date){
   if(prevUnit!==unit) loadUnitState();
   const m=$("#main"); if(m) m.scrollTop=0; window.scrollTo({top:0,behavior:"smooth"});
   toast(`Φορτώθηκε η τροφοδοσία ${fmtDate(date)} — ${unitName(unit)}`);
+}
+
+/* ---- a day in detail: opened by clicking a day in the feeding / production chart ---- */
+// A window with only «Κλείσιμο» at the bottom: its actions (save, delete…) live inside each section.
+function viewModal(title, bodyNode, wide){
+  const root=$("#modal-root"), close=()=>root.innerHTML="";
+  const ov=el("div",{class:"overlay",onclick:e=>{if(e.target===ov)close();}},
+    el("div",{class:"modal card"+(wide?" wide":""),role:"dialog","aria-label":title},
+      el("div",{class:"head"}, el("h3",{},title), el("button",{class:"btn ghost sm",onclick:close,"aria-label":"Κλείσιμο"},"✕")),
+      el("div",{class:"pad"}, bodyNode),
+      el("div",{class:"foot"}, el("button",{class:"btn",onclick:close},"Κλείσιμο"))));
+  root.innerHTML=""; root.append(ov);
+  return close;
+}
+const dayTitle=d=>new Date(d+"T12:00:00").toLocaleDateString("el-GR",{weekday:"long",day:"numeric",month:"long",year:"numeric"});
+const fsCalc=(fsId,m)=>{ const f=state.feedstockById[fsId]||{}, vs=m*(Number(f.ts_pct)||0)/100*(Number(f.vs_pct)||0)/100;
+  return {vs, ch4:vs*(Number(f.bmp)||0), cost:m*(Number(f.price_eur_t)||0)}; };
+const f1=v=>Number(v).toLocaleString("el-GR",{maximumFractionDigits:1});
+
+// Feeding of one day: every plant (or the chart's tab), substrate by substrate, editable in place.
+async function feedingDayModal(date, unitFilter){
+  const T=state.tenantId, body=el("div");
+  const units=unitFilter ? state.units.filter(u=>u.id===unitFilter) : state.units;
+  const close=viewModal(`Τροφοδοσία — ${dayTitle(date)}`, body, true);
+  const draw=async()=>{
+    body.innerHTML=`<div class="empty">Φόρτωση…</div>`;
+    const [{ data:rows, error }, { data:notes }, { data:prod }] = await Promise.all([
+      sb.from("feeding").select("id,unit_id,feedstock_id,mass_t").eq("tenant_id",T).eq("feed_date",date),
+      sb.from("feeding_notes").select("unit_id,note").eq("tenant_id",T).eq("feed_date",date),
+      sb.from("production").select("unit_id,kwh_el,biogas_m3,ch4_pct,chp_hours").eq("tenant_id",T).eq("log_date",date)]);
+    if(error){ body.innerHTML=`<div class="empty">Σφάλμα: ${esc(error.message)}</div>`; return; }
+    const shown=units.filter(u=>unitFilter || rows.some(r=>r.unit_id===u.id));
+    if(!shown.length){ body.innerHTML=`<div class="empty">Δεν υπάρχει καταχωρημένη τροφοδοσία αυτή την ημέρα.</div>
+        ${canWrite()?`<div style="display:flex;justify-content:center"><button class="btn primary" id="dm-new">＋ Καταχώρηση τροφοδοσίας ${fmtDate(date)}</button></div>`:""}`;
+      const nb=body.querySelector("#dm-new"); if(nb) nb.onclick=()=>{ close(); openFeedingDay((units[0]||{}).id, date); }; return; }
+    body.innerHTML="";
+    shown.forEach(u=>body.append(feedingDaySection(u, date, rows.filter(r=>r.unit_id===u.id), (notes||[]).find(n=>n.unit_id===u.id), (prod||[]).find(p=>p.unit_id===u.id), draw, close)));
+  };
+  draw();
+}
+function feedingDaySection(u, date, rows, noteRow, prod, redraw, closeAll){
+  const sec=el("section",{class:"dm-unit","data-unit":u.id}), rw=canWrite();
+  let lines=rows.map(r=>({feedstock_id:r.feedstock_id, mass_t:Number(r.mass_t)})), noteVal=noteRow?.note||"";
+  const vol=Number(u.digester_m3)||0;
+  const render=()=>{
+    const calc=lines.map(l=>({...l, ...fsCalc(l.feedstock_id, Number(l.mass_t)||0)}));
+    const tot=calc.reduce((a,c)=>({m:a.m+(Number(c.mass_t)||0), vs:a.vs+c.vs, ch4:a.ch4+c.ch4, cost:a.cost+c.cost}),{m:0,vs:0,ch4:0,cost:0});
+    const olr=vol?tot.vs*1000/vol:null, hrt=vol&&tot.m?vol/tot.m:null;
+    const act=prod && prod.biogas_m3!=null && prod.ch4_pct!=null ? prod.biogas_m3*prod.ch4_pct/100 : null;
+    sec.innerHTML=`<h4>${esc(u.name)}</h4>
+      <div class="dm-kpis">${[["Τροφοδοσία",f1(tot.m)+" t"],["Οργανική ουσία (VS)",f1(tot.vs)+" t"],
+        ["OLR", olr!=null?stBadge(olrState(olr),olr.toFixed(2)):"—"],["HRT", hrt!=null?stBadge(hrtState(hrt),Math.round(hrt)+" ημ."):"—"],
+        ["Αναμενόμενο CH₄",fmtNum(Math.round(tot.ch4))+" m³"],["Κόστος",fmtNum(Math.round(tot.cost))+" €"]]
+        .map(([k,v])=>`<div><span>${k}</span><b>${v}</b></div>`).join("")}</div>
+      <table class="dm-tbl"><thead><tr><th>Υπόστρωμα</th><th class="num w-t">t</th><th class="num opt w-v">VS t</th><th class="num w-c">CH₄ m³</th><th class="num opt w-v">€</th>${rw?`<th class="w-x"></th>`:""}</tr></thead><tbody>
+      ${calc.map((c,i)=>`<tr><td>${esc((state.feedstockById[c.feedstock_id]||{}).name||"—")}</td>
+        <td class="num">${rw?`<input class="input dm-m" type="number" min="0" step="any" inputmode="decimal" data-i="${i}" value="${c.mass_t}" aria-label="Τόνοι">`:f1(c.mass_t)}</td>
+        <td class="num opt">${f1(c.vs)}</td><td class="num">${fmtNum(Math.round(c.ch4))}</td><td class="num opt">${fmtNum(Math.round(c.cost))}</td>
+        ${rw?`<td class="num"><button type="button" class="btn ghost sm danger" data-rm="${i}" title="Αφαίρεση" aria-label="Αφαίρεση υποστρώματος">✕</button></td>`:""}</tr>`).join("")
+        || `<tr><td colspan="${rw?6:5}" class="muted">Κανένα υπόστρωμα</td></tr>`}
+      </tbody></table>
+      ${rw?`<div class="dm-add"><select class="input" id="dm-fs-${u.id}" aria-label="Υπόστρωμα"><option value="">＋ Υπόστρωμα…</option>${state.feedstocks.map(f=>`<option value="${f.id}">${esc(f.name)}</option>`).join("")}</select>
+        <input class="input" id="dm-t-${u.id}" type="number" min="0" step="any" inputmode="decimal" placeholder="t" aria-label="Τόνοι">
+        <button type="button" class="btn" data-add>Προσθήκη</button></div>`:""}
+      <div class="field" style="margin-top:10px"><label>Σημείωση ημέρας</label>${rw?`<textarea class="input dm-note" rows="2" maxlength="500" placeholder="π.χ. μείωση φόρτισης λόγω FOS/TAC">${esc(noteVal)}</textarea>`:`<div>${esc(noteRow?.note||"—")}</div>`}</div>
+      ${prod?`<div class="small muted dm-prod">Παραγωγή ημέρας: ${prod.kwh_el!=null?fmtNum(Math.round(prod.kwh_el/100)/10)+" MWh":"—"} · ΣΗΘ ${prod.chp_hours!=null?fmtNum(prod.chp_hours)+" h":"—"} · CH₄ ${prod.ch4_pct!=null?fmtNum(prod.ch4_pct)+"%":"—"}${act!=null&&tot.ch4>0?` · πραγματικό CH₄ ${fmtNum(Math.round(act))} m³ = <b>${Math.round(act/tot.ch4*100)}%</b> του αναμενόμενου`:""}</div>`:""}
+      ${rw?`<div class="dm-act"><button type="button" class="btn primary" data-save>Αποθήκευση αλλαγών</button>
+        <button type="button" class="btn danger" data-delday>✕ Διαγραφή ημέρας</button>
+        <button type="button" class="btn ghost" data-plan>Άνοιγμα στον σχεδιασμό σιτηρεσίου</button></div>`:""}`;
+    if(!rw) return;
+    sec.querySelector(".dm-note").oninput=e=>{ noteVal=e.target.value; };
+    sec.querySelectorAll(".dm-m").forEach(i=>i.onchange=()=>{ lines[+i.dataset.i].mass_t=Number(i.value)||0; render(); });
+    sec.querySelectorAll("[data-rm]").forEach(b=>b.onclick=()=>{ lines.splice(+b.dataset.rm,1); render(); });
+    sec.querySelector("[data-add]").onclick=()=>{ const fs=sec.querySelector(`#dm-fs-${u.id}`).value, t=Number(sec.querySelector(`#dm-t-${u.id}`).value);
+      if(!fs||!(t>0)) return toast("Διάλεξε υπόστρωμα και τόνους.");
+      const ex=lines.find(l=>l.feedstock_id===fs); if(ex) ex.mass_t=(Number(ex.mass_t)||0)+t; else lines.push({feedstock_id:fs, mass_t:t});
+      render(); };
+    sec.querySelector("[data-save]").onclick=async e=>{
+      const items=lines.filter(l=>Number(l.mass_t)>0).map(l=>({feedstock_id:l.feedstock_id, mass_t:Number(l.mass_t)}));
+      if(!items.length) return toast("Δεν έμεινε υπόστρωμα — για να σβήσεις την ημέρα πάτα «Διαγραφή ημέρας».");
+      e.target.disabled=true;
+      const { error } = await sb.rpc("replace_feeding",{p_tenant:state.tenantId, p_unit:u.id, p_date:date, p_items:items});
+      if(error){ e.target.disabled=false; return toast("Σφάλμα: "+error.message); }
+      const note=noteVal.trim();
+      await sb.from("feeding_notes").delete().eq("tenant_id",state.tenantId).eq("unit_id",u.id).eq("feed_date",date);
+      if(note) await sb.from("feeding_notes").insert({tenant_id:state.tenantId, unit_id:u.id, feed_date:date, note, created_by:state.profile.id});
+      toast(`Αποθηκεύτηκε η τροφοδοσία ${fmtDate(date)} — ${u.name}`); afterFeedingChange(); redraw(); };
+    sec.querySelector("[data-delday]").onclick=async()=>{
+      if(!confirm(`Διαγραφή όλης της τροφοδοσίας ${fmtDate(date)} — ${u.name};\n\nΗ διαγραφή καταγράφεται στο Αρχείο ενεργειών.`)) return;
+      const { error } = await sb.from("feeding").delete().eq("tenant_id",state.tenantId).eq("unit_id",u.id).eq("feed_date",date);
+      if(error) return toast("Σφάλμα: "+error.message);
+      await sb.from("feeding_notes").delete().eq("tenant_id",state.tenantId).eq("unit_id",u.id).eq("feed_date",date);
+      toast("Διαγράφηκε"); afterFeedingChange(); redraw(); };
+    sec.querySelector("[data-plan]").onclick=()=>{ closeAll(); if(state.view!=="feeding"){ go("feeding"); setTimeout(()=>openFeedingDay(u.id,date),900); } else openFeedingDay(u.id,date); };
+  };
+  render();
+  return sec;
+}
+function afterFeedingChange(){ refreshAlertBadge(); tcReload("feeding"); if($("#fl-body")){ loadFeedingLog(); if(typeof loadPrev==="function") loadPrev(); } }
+
+// Production of one day: every recorded field per plant, the day's feeding beside it; ✎ opens the usual form.
+async function productionDayModal(date){
+  const T=state.tenantId, body=el("div");
+  const close=viewModal(`Παραγωγή — ${dayTitle(date)}`, body, true);
+  const draw=async()=>{
+    body.innerHTML=`<div class="empty">Φόρτωση…</div>`;
+    const [{ data:rows, error }, { data:feed }] = await Promise.all([
+      sb.from("production").select("*").eq("tenant_id",T).eq("log_date",date),
+      sb.from("feeding_daily").select("unit_id,mass_t,vs_t,olr,hrt,ch4_expected_m3").eq("tenant_id",T).eq("feed_date",date)]);
+    if(error){ body.innerHTML=`<div class="empty">Σφάλμα: ${esc(error.message)}</div>`; return; }
+    await loadPeople();
+    body.innerHTML="";
+    state.units.forEach(u=>{
+      const r=(rows||[]).find(x=>x.unit_id===u.id), fd=(feed||[]).find(x=>x.unit_id===u.id);
+      if(!r && !fd && (rows||[]).length) return;              // plants with nothing that day stay out (unless the day is empty)
+      const sec=el("section",{class:"dm-unit","data-unit":u.id});
+      if(!r){ sec.innerHTML=`<h4>${esc(u.name)}</h4><div class="muted small">Καμία εγγραφή παραγωγής αυτή την ημέρα.</div>
+          ${canWrite()?`<div class="dm-act"><button type="button" class="btn primary" data-new>＋ Εγγραφή ${fmtDate(date)}</button></div>`:""}`;
+        const nb=sec.querySelector("[data-new]"); if(nb) nb.onclick=()=>productionForm({log_date:date, unit_id:u.id});
+        body.append(sec); return; }
+      const ch4m3=r.biogas_m3!=null&&r.ch4_pct!=null?r.biogas_m3*r.ch4_pct/100:null;
+      const kv=[["Ηλεκτρική ενέργεια", r.kwh_el!=null?fmtNum(Math.round(r.kwh_el))+" kWh":"—"], ["Θερμική ενέργεια", r.kwh_th!=null?fmtNum(Math.round(r.kwh_th))+" kWh":"—"],
+        ["Ώρες ΣΗΘ", r.chp_hours!=null?fmtNum(r.chp_hours)+" h"+(r.planned_stop?" · 🔧 προγραμματισμένη στάση":""):"—"],
+        ["Διαθεσιμότητα ΣΗΘ", r.chp_hours!=null?Math.round(r.chp_hours/24*100)+"%":"—"], ["Ώρες πυρσού", r.flare_hours!=null?fmtNum(r.flare_hours)+" h":"—"],
+        ["Βιοαέριο", r.biogas_m3!=null?fmtNum(Math.round(r.biogas_m3))+" m³":"—"], ["CH₄", r.ch4_pct!=null?fmtNum(r.ch4_pct)+" %":"—"],
+        ["Μεθάνιο", ch4m3!=null?fmtNum(Math.round(ch4m3))+" m³":"—"], ["Θερμοκρασία χωνευτή", r.digester_temp_c!=null?fmtNum(r.digester_temp_c)+" °C":"—"],
+        ["Τροφοδοσία (εγγραφή)", r.feedstock_t!=null?fmtNum(r.feedstock_t)+" t":"—"]];
+      sec.innerHTML=`<h4>${esc(u.name)}</h4><dl class="dm-kv">${kv.map(([k,v])=>`<div><dt>${k}</dt><dd>${v}</dd></div>`).join("")}</dl>
+        ${fd?`<div class="small muted dm-prod">Τροφοδοσία ημέρας: ${f1(fd.mass_t)} t · OLR ${fd.olr!=null?Number(fd.olr).toFixed(2):"—"} · αναμενόμενο CH₄ ${fmtNum(Math.round(fd.ch4_expected_m3))} m³${ch4m3!=null&&Number(fd.ch4_expected_m3)>0?` → απόδοση <b>${Math.round(ch4m3/fd.ch4_expected_m3*100)}%</b>`:""}</div>`:""}
+        ${r.notes?`<div class="dm-note-ro"><b class="small muted">Σημειώσεις</b><div>${esc(r.notes)}</div></div>`:""}
+        <div class="small muted">Καταχώρηση: ${esc(personName(r.created_by))} · ${fmtDateTime(r.created_at)}</div>
+        ${canWrite()?`<div class="dm-act"><button type="button" class="btn primary" data-edit>✎ Επεξεργασία</button><button type="button" class="btn danger" data-del>✕ Διαγραφή</button></div>`:""}`;
+      const eb=sec.querySelector("[data-edit]"); if(eb) eb.onclick=()=>productionForm(r);
+      const db=sec.querySelector("[data-del]"); if(db) db.onclick=async()=>{
+        if(await deleteRow("production", r.id, `εγγραφή παραγωγής ${fmtDate(date)} — ${u.name}`)){ tcReload("production"); if($("#pr-body")) loadProduction(); draw(); } };
+      body.append(sec);
+    });
+    if(!body.children.length) body.innerHTML=`<div class="empty">Δεν υπάρχει εγγραφή παραγωγής αυτή την ημέρα.</div>`;
+  };
+  draw();
 }
 
 /* ============================ Digestate & nutrient balance ============================ */
