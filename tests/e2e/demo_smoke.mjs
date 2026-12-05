@@ -707,6 +707,15 @@ await page.click('#fl-chart [data-days="30"]'); await sleep(300);
 await db(() => { const D = window.__BIOGAS_DEMO_DB__; D.feeding = D.feeding.filter(f => f.id !== "old-1"); });
 }
 
+console.log("Sign-in by username; change password");
+check(await page.evaluate(() => loginEmail(" XHTAS ") === "xhtas@users.biogas.invalid" && loginEmail("a@b.gr") === "a@b.gr"
+  && shownLogin("xhtas@users.biogas.invalid") === "xhtas" && shownLogin("a@b.gr") === "a@b.gr" && isUsernameLogin("xhtas") && !isUsernameLogin("a@b.gr")),
+  "a username signs in as <name>@users.biogas.invalid and is shown as the name");
+await page.evaluate(() => go("security")); await sleep(500);
+await page.click("#btn-pass"); await sleep(200);
+check(/Νέος κωδικός/.test(await page.$eval(".modal h3", e => e.textContent)), "Ασφάλεια → «Αλλαγή κωδικού» opens the new-password form");
+await page.click(".modal .head .btn"); await sleep(200);
+
 console.log("Edit & delete on every entry");
 const T0 = () => db(() => window.__BIOGAS_DEMO_DB__);
 const saveModal = async () => { await page.click(".modal .foot .btn.primary"); await sleep(500); };

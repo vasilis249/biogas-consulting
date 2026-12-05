@@ -402,7 +402,7 @@
     <p class="muted small" style="margin-top:4px">Λειτουργία μονάδας βιοαερίου</p>
     <div id="login-msg"></div>
     <form id="login-form">
-      <div class="field"><label>Email</label><input id="li-email" class="input" type="email" autocomplete="username" required></div>
+      <div class="field"><label>Email ή όνομα χρήστη</label><input id="li-email" class="input" type="text" inputmode="email" autocapitalize="none" autocorrect="off" spellcheck="false" autocomplete="username" required></div>
       <div class="field"><label>Κωδικός</label><input id="li-pass" class="input" type="password" autocomplete="current-password" required></div>
       <button class="btn primary" style="width:100%" type="submit" id="li-submit">Είσοδος</button>
     </form>
@@ -1545,6 +1545,12 @@ function showAuthLinkError(){
     ? "Ο σύνδεσμος του email έχει λήξει ή έχει ήδη χρησιμοποιηθεί. Αν επιβεβαίωνες λογαριασμό, δοκίμασε απλώς να συνδεθείς· αλλιώς ζήτησε νέο σύνδεσμο."
     : "Ο σύνδεσμος του email δεν ήταν έγκυρος: "+(h.get("error_description")||h.get("error")));
 }
+// Accounts given out by username: Supabase Auth needs an e-mail, so «xhtas» signs in as
+// xhtas@users.biogas.invalid (.invalid is reserved: no mail ever leaves for anyone else).
+const LOGIN_DOMAIN="users.biogas.invalid";
+const loginEmail=v=>{ v=String(v||"").trim(); return v.includes("@") ? v : v.toLowerCase()+"@"+LOGIN_DOMAIN; };
+const isUsernameLogin=e=>String(e||"").toLowerCase().endsWith("@"+LOGIN_DOMAIN) || (!!e && !String(e).includes("@"));
+const shownLogin=e=>{ e=String(e||""); return e.toLowerCase().endsWith("@"+LOGIN_DOMAIN) ? e.slice(0,-LOGIN_DOMAIN.length-1) : e; };
 function newPasswordForm(){
   const body=el("div");
   body.innerHTML=`<p class="muted small">Όρισε νέο κωδικό για τον λογαριασμό σου.</p>
@@ -1592,7 +1598,7 @@ async function onLoggedIn(user){
     }
   }
 
-  $("#who-email").textContent = user.email || prof.full_name || "—";
+  $("#who-email").textContent = shownLogin(user.email) || prof.full_name || "—";
   $("#who-role").textContent = prof.is_platform_admin ? "platform admin" : (prof.role||"");
   $$(".nav-admin").forEach(b=>b.classList.toggle("hidden", !isAdmin()));
   $$(".nav-platform").forEach(b=>b.classList.toggle("hidden", !state.profile.is_platform_admin));
@@ -3122,7 +3128,7 @@ function renderMembers(members){
   body.innerHTML=(onlineN?`<div style="padding:8px 18px" class="small muted">● <b style="color:var(--ok)">${onlineN}</b> online τώρα</div>`:"")+
    (members.length? table(
     ["Email","Όνομα","Ρόλος","Δραστηριότητα",""],
-    members.map(p=>[esc(p.email||"—"),esc(p.full_name||"—"),
+    members.map(p=>[esc(shownLogin(p.email)||"—"),esc(p.full_name||"—"),
       p.is_platform_admin?`<span class="badge ok">platform admin</span>`:(p.id===state.profile.id&&!state.profile.is_platform_admin)?`<span class="badge st" title="Τον δικό σου ρόλο τον αλλάζει άλλος διαχειριστής">${esc(p.role)}</span>`:roleSelect(p),
       activityBadge(p.last_seen),
       (state.profile.is_platform_admin && !p.is_platform_admin)?`<button class="btn ghost sm danger" data-rm="${p.id}">Αφαίρεση</button>`:""])
@@ -3153,7 +3159,7 @@ function renderUnassigned(un){
   const body=$("#unassigned-body");
   body.innerHTML=un.length? table(
     ["Email","Όνομα",""],
-    un.map(p=>[esc(p.email||"—"),esc(p.full_name||"—"),
+    un.map(p=>[esc(shownLogin(p.email)||"—"),esc(p.full_name||"—"),
       `<button class="btn primary sm" data-assign="${p.id}">Ανάθεση εδώ</button>`])
   ) : `<div class="empty">Κανένας χρήστης σε αναμονή.</div>`;
   $$("#unassigned-body [data-assign]").forEach(b=>b.onclick=async()=>{
@@ -3200,7 +3206,11 @@ async function renderAudit(){
 async function renderSecurity(){
   const main=$("#main");
   main.innerHTML=`<div class="page-head"><div><h1 class="page-title">Ασφάλεια</h1><div class="sub">Έλεγχος ταυτότητας 2 βημάτων (2FA)</div></div></div>
+    <div class="panel"><h3>Κωδικός πρόσβασης</h3><div class="body" style="padding:18px">
+      <p class="muted" style="margin-top:0">Σύνδεση ως <b>${esc(shownLogin(state.user&&state.user.email)||"—")}</b>. Άλλαξε τον αρχικό κωδικό που σου δόθηκε.</p>
+      <button class="btn primary" id="btn-pass">Αλλαγή κωδικού</button></div></div>
     <div class="panel"><h3>Authenticator (TOTP)</h3><div class="body" id="sec-body"><div class="empty">Φόρτωση…</div></div></div>`;
+  $("#btn-pass").onclick=newPasswordForm;
   await loadFactors();
 }
 async function loadFactors(){
@@ -4507,7 +4517,7 @@ const fromLocalInput = v => v ? new Date(v).toISOString() : null;
 async function loadPeople(){
   if(state.people && state.people._t===state.tenantId) return state.people;
   const { data } = await sb.from("profiles").select("id,full_name,email").eq("tenant_id",state.tenantId).limit(500);
-  const m={_t:state.tenantId}; (data||[]).forEach(p=>m[p.id]=p.full_name||p.email); if(state.profile) m[state.profile.id]=m[state.profile.id]||state.profile.full_name||state.profile.email;
+  const m={_t:state.tenantId}; (data||[]).forEach(p=>m[p.id]=p.full_name&&p.full_name!==p.email?p.full_name:shownLogin(p.email)); if(state.profile) m[state.profile.id]=m[state.profile.id]||state.profile.full_name||state.profile.email;
   return state.people=m;
 }
 const personName = id => (state.people&&state.people[id]) || "—";
@@ -5449,6 +5459,7 @@ $("#li-forgot").onclick=()=>{
     <div class="field"><label>Email</label><input class="input" id="fp-email" type="email" value="${esc($("#li-email").value.trim())}"></div><div id="fp-msg"></div>`;
   modal("Επαναφορά κωδικού", body, async close=>{
     const email=$("#fp-email").value.trim(); if(!email) return toast("Συμπλήρωσε email.");
+    if(isUsernameLogin(email)) return $("#fp-msg").innerHTML=`<div class="msg err">Οι λογαριασμοί με όνομα χρήστη δεν λαμβάνουν email. Ζήτησε νέο κωδικό από τον διαχειριστή της πλατφόρμας.</div>`;
     const { error } = await sb.auth.resetPasswordForEmail(email, { redirectTo: APP_URL });
     if(error){ $("#fp-msg").innerHTML=`<div class="msg err">${esc(friendlyErr(error.message))}</div>`; return; }
     close(); toast("Στάλθηκε email επαναφοράς κωδικού.");
@@ -5464,6 +5475,7 @@ $("#li-otp").onclick=()=>{
   let sent=false;
   modal("Είσοδος με κωδικό email", body, async close=>{
     const email=$("#otp-email").value.trim(); if(!email) return toast("Συμπλήρωσε email.");
+    if(isUsernameLogin(email)) return $("#otp-msg").innerHTML=`<div class="msg err">Οι λογαριασμοί με όνομα χρήστη μπαίνουν μόνο με κωδικό πρόσβασης.</div>`;
     if(!sent){
       const { error } = await sb.auth.signInWithOtp({ email, options:{ emailRedirectTo: APP_URL } });
       if(error){ $("#otp-msg").innerHTML=`<div class="msg err">${esc(friendlyErr(error.message))}</div>`; return; }
@@ -5479,7 +5491,8 @@ $("#li-otp").onclick=()=>{
 };
 $("#login-form").addEventListener("submit", async e=>{
   e.preventDefault();
-  const btn=$("#li-submit"); const email=$("#li-email").value.trim(), pass=$("#li-pass").value;
+  const btn=$("#li-submit"); const raw=$("#li-email").value.trim(), email=loginEmail(raw), pass=$("#li-pass").value;
+  if(authMode==="signup" && !raw.includes("@")) return setMsg("#login-msg","err","Για εγγραφή χρειάζεται email. Τα ονόματα χρήστη τα δίνει ο διαχειριστής.");
   btn.disabled=true; setMsg("#login-msg","","");
   if(authMode==="signup"){
     btn.textContent="Δημιουργία…";
@@ -5493,7 +5506,7 @@ $("#login-form").addEventListener("submit", async e=>{
   btn.textContent="Σύνδεση…";
   const { data, error } = await sb.auth.signInWithPassword({ email, password:pass });
   btn.disabled=false; btn.textContent="Είσοδος";
-  if(error) return setMsg("#login-msg","err", error.message==="Invalid login credentials"?"Λάθος email ή κωδικός.":error.message);
+  if(error) return setMsg("#login-msg","err", error.message==="Invalid login credentials"?"Λάθος στοιχεία σύνδεσης (email/όνομα χρήστη ή κωδικός).":error.message);
   await afterAuth(data.user);
 });
 $("#nav-logout").onclick=async()=>{ await sb.auth.signOut(); location.reload(); };

@@ -72,9 +72,9 @@
     "semantic_hash": ""
   },
   "tests/e2e/demo_smoke.mjs": {
-    "mtime": 1796469386.1964314,
-    "seen": 1796469765.0964487,
-    "ast_hash": "3b62bedff5e10cb2fbfd5adc308e3df0",
+    "mtime": 1796473392.4690168,
+    "seen": 1796473644.8756957,
+    "ast_hash": "2493f446e75e8803af2402f32411fe19",
     "semantic_hash": ""
   },
   "tests/e2e/setup_form.mjs": {
@@ -432,9 +432,9 @@
     "semantic_hash": ""
   },
   "demo/index.html": {
-    "mtime": 1796473098.6258335,
-    "seen": 1796473249.778233,
-    "ast_hash": "69eb2ef7f2b7a4198ec6acce93c2fd77",
+    "mtime": 1796473392.4978442,
+    "seen": 1796473644.8771338,
+    "ast_hash": "899a414b7845f6df83d033e7e94212db",
     "semantic_hash": ""
   },
   "docs/ALERTS_EMAIL.md": {
@@ -474,9 +474,9 @@
     "semantic_hash": ""
   },
   "index.html": {
-    "mtime": 1796473098.5127351,
-    "seen": 1796473249.778322,
-    "ast_hash": "d7cc788c090b0c58d12b1c640bbfda39",
+    "mtime": 1796473383.2318656,
+    "seen": 1796473644.8772707,
+    "ast_hash": "43d26fd0b8051bf14e693895016b94c6",
     "semantic_hash": ""
   }
 }
