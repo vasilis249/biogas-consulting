@@ -1,17 +1,17 @@
 # Graph Report - biogas-consulting  (2026-12-05)
 
 ## Corpus Check
-- 116 files · ~249,312 words
+- 116 files · ~249,558 words
 - Verdict: corpus is large enough that graph structure adds value.
 - Unclassified: 6 file(s) not represented in the graph (top: (none) 5, .toml 1)
 
 ## Summary
-- 2045 nodes · 4638 edges · 98 communities (87 shown, 11 thin omitted)
+- 2047 nodes · 4643 edges · 91 communities (82 shown, 9 thin omitted)
 - Extraction: 86% EXTRACTED · 14% INFERRED · 0% AMBIGUOUS · INFERRED: 639 edges (avg confidence: 0.85)
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `3250b85c`
+- Built from commit: `11834513`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
@@ -84,34 +84,27 @@
 - gr
 - $
 - n
-- T
-- da
+- C
+- kt
 - b
 - login_page.mjs
 - dm
 - k
 - ua
-- pv
+- dp
 - pa
-- pd
+- em
 - j
 - Ειδοποιήσεις μέσω email — οδηγός ενεργοποίησης
 - LabPortal — Σχέδιο & Αρχιτεκτονική
-- s
-- nm
 - LabPortal
-- The Process
 - Ασφάλεια
 - Αειφορία — RED III (μείωση εκπομπών GHG)
-- red3.js
+- security.test.mjs
 - 6. Roadmap
-- h
-- mh
-- gf
+- a
+- fh
 - 4. Περιήγηση σεναρίων
-- ._signOut
-- dd
-- im
 - vendor/README.md
 
 ## God Nodes (most connected - your core abstractions)
@@ -124,7 +117,7 @@
 7. `l()` - 62 edges
 8. `T()` - 61 edges
 9. `I()` - 58 edges
-10. `k()` - 50 edges
+10. `O()` - 50 edges
 
 ## Surprising Connections (you probably didn't know these)
 - `Call` --calls--> `handler()`  [EXTRACTED]
@@ -137,7 +130,7 @@
 ## Import Cycles
 - None detected.
 
-## Communities (98 total, 11 thin omitted)
+## Communities (91 total, 9 thin omitted)
 
 ### Community 0 - "record_demo_video.mjs"
 Cohesion: 0.12
@@ -196,7 +189,7 @@ Cohesion: 0.18
 Nodes (11): 1. Αρχές (μη διαπραγματεύσιμες), 2. Αρχιτεκτονική, 3. Τι παίρνουμε από το SCADA (ελάχιστο σετ ανά χωνευτή / ΣΗΘ), 4. Μοντέλο δεδομένων (migration 0013 — προτεινόμενο), 5. Φάσεις, 6. Ερωτηματολόγιο ανά μονάδα (Φάση 0), 7. Κυβερνοασφάλεια & κανονιστικά (να ελεγχθούν ανά πελάτη), 8. Αποφάσεις που χρειάζονται (+3 more)
 
 ### Community 14 - "digest.ts"
-Cohesion: 0.12
+Cohesion: 0.11
 Nodes (19): AlertRow, buildDigests(), Digest, DigestOptions, escapeHtml(), formatTime(), KIND_EL, RANK (+11 more)
 
 ### Community 15 - "Frontend UI Engineering"
@@ -220,8 +213,8 @@ Cohesion: 0.08
 Nodes (23): Automation Beyond CI, Basic CI Pipeline, Build Cop Role, CI/CD and Automation, CI Optimization, Common Rationalizations, Dependabot / Renovate, Deployment Strategies (+15 more)
 
 ### Community 20 - "Constraint-Driven Development"
-Cohesion: 0.12
-Nodes (14): Adapting it, Contract, Floor guard: reference implementation, Reference (Node, ~stack-agnostic patterns), Common Rationalizations, Constraint-Driven Development, Escalation Path, Loading Constraints (+6 more)
+Cohesion: 0.08
+Nodes (22): Adapting it, Contract, Floor guard: reference implementation, Reference (Node, ~stack-agnostic patterns), Common Rationalizations, Constraint-Driven Development, Escalation Path, Loading Constraints (+14 more)
 
 ### Community 21 - "Deprecation and Migration"
 Cohesion: 0.08
@@ -296,8 +289,8 @@ Cohesion: 0.12
 Nodes (15): 1. Define "working" before instrumenting, 2. Pick the right signal for each question, 3. Structured logging, 4. Metrics, 5. Distributed tracing, 6. Alerting, 7. Verify the telemetry itself, Common Rationalizations (+7 more)
 
 ### Community 39 - "import_daily_report.py"
-Cohesion: 0.23
-Nodes (6): counter_col(), main(), read(), fit(), read_props(), shifted()
+Cohesion: 0.21
+Nodes (7): counter_col(), main(), read(), fit(), read_props(), shifted(), shift_months()
 
 ### Community 40 - "build.js"
 Cohesion: 0.09
@@ -361,71 +354,71 @@ Nodes (4): ok(), PGOPTIONS, psqlx(), run_local.sh script
 
 ### Community 60 - "make_xlsx_lib"
 Cohesion: 0.03
-Nodes (91): make_xlsx_lib(), ao(), as(), au(), bo(), bp(), bs(), bu() (+83 more)
+Nodes (79): make_xlsx_lib(), Aa(), ao(), as(), au(), ba(), bo(), bs() (+71 more)
 
 ### Community 61 - "kt"
-Cohesion: 0.06
-Nodes (84): ab(), at(), bb(), Bh(), bi(), bt(), cb(), db() (+76 more)
+Cohesion: 0.11
+Nodes (48): ab(), bb(), cb(), Cr(), db(), Dr(), Eb(), ei() (+40 more)
 
 ### Community 62 - "A"
-Cohesion: 0.05
-Nodes (5): A, C, K, u, update()
+Cohesion: 0.10
+Nodes (3): A, u, update()
 
 ### Community 63 - "a"
-Cohesion: 0.18
-Nodes (60): a(), ae(), B(), bf(), bv(), c(), ca(), ce() (+52 more)
+Cohesion: 0.07
+Nodes (163): a(), ae(), al(), ar(), aw(), B(), Be(), bf() (+155 more)
 
 ### Community 64 - "re"
-Cohesion: 0.12
-Nodes (3): a(), I(), re
+Cohesion: 0.10
+Nodes (5): B(), I(), P(), q(), re
 
 ### Community 65 - "gr"
-Cohesion: 0.08
-Nodes (50): Ah(), ai(), al(), am(), ar(), bg(), bl(), ch() (+42 more)
+Cohesion: 0.12
+Nodes (29): Ah(), ai(), av(), bg(), bl(), ch(), cv(), eg() (+21 more)
 
 ### Community 66 - "$"
 Cohesion: 0.06
-Nodes (20): $, constructor(), E, F(), G(), _getAccessToken(), _handleTokenChanged(), _initRealtimeClient() (+12 more)
+Nodes (21): $, c(), i(), n(), s(), constructor(), E, F() (+13 more)
 
-### Community 68 - "T"
-Cohesion: 0.10
-Nodes (40): Aa(), ba(), br(), bw(), cm(), fd(), fs(), ga() (+32 more)
-
-### Community 69 - "da"
-Cohesion: 0.10
-Nodes (39): av(), aw(), cw(), da(), dw(), ep(), er(), ew() (+31 more)
+### Community 69 - "kt"
+Cohesion: 0.12
+Nodes (31): at(), bi(), di(), fi(), hi(), Hl(), ho(), ii() (+23 more)
 
 ### Community 70 - "b"
-Cohesion: 0.13
-Nodes (5): b, i, T, v(), y
+Cohesion: 0.15
+Nodes (6): b, i, S(), T, v(), y
 
 ### Community 71 - "login_page.mjs"
-Cohesion: 0.09
-Nodes (11): [tool, file, ...extra], out, root, html, root, server, TYPES, require (+3 more)
+Cohesion: 0.13
+Nodes (7): [tool, file, ...extra], out, root, html, root, server, TYPES
 
 ### Community 72 - "dm"
-Cohesion: 0.11
-Nodes (27): af(), bm(), dm(), eo(), fm(), fo(), hp(), hs() (+19 more)
+Cohesion: 0.09
+Nodes (31): af(), bm(), dm(), eo(), ff(), fm(), fo(), hs() (+23 more)
 
 ### Community 73 - "k"
-Cohesion: 0.19
-Nodes (5): B(), k(), P(), q(), z()
+Cohesion: 0.16
+Nodes (3): k(), K, z()
 
 ### Community 74 - "ua"
-Cohesion: 0.14
-Nodes (24): ag(), bn(), cg(), cn(), dg(), Ev(), gn(), go() (+16 more)
+Cohesion: 0.10
+Nodes (39): Ap(), bn(), bv(), cg(), cn(), dd(), Dv(), eh() (+31 more)
 
-### Community 75 - "pv"
-Cohesion: 0.12
-Nodes (23): Ap(), Dv(), Ea(), fn(), fv(), gv(), hv(), id() (+15 more)
+### Community 75 - "dp"
+Cohesion: 0.09
+Nodes (28): bp(), cp(), dl(), dn(), dp(), Ea(), fn(), fv() (+20 more)
 
 ### Community 76 - "pa"
-Cohesion: 0.32
-Nodes (17): ac(), bc(), cc(), dc(), Ec(), fc(), gc(), hc() (+9 more)
+Cohesion: 0.17
+Nodes (27): ac(), bc(), cc(), dc(), dg(), Ec(), fc(), gc() (+19 more)
 
-### Community 77 - "pd"
-Cohesion: 0.28
-Nodes (13): Be(), Fa(), fe(), hg(), lc(), om(), pd(), q() (+5 more)
+### Community 77 - "em"
+Cohesion: 0.31
+Nodes (9): ag(), am(), em(), gh(), km(), mo(), po(), rt() (+1 more)
+
+### Community 78 - "j"
+Cohesion: 0.20
+Nodes (5): _getAccessToken(), j, O, r(), w
 
 ### Community 79 - "Ειδοποιήσεις μέσω email — οδηγός ενεργοποίησης"
 Cohesion: 0.20
@@ -435,21 +428,9 @@ Nodes (8): 1. Λογαριασμός αποστολής (Resend), 2. Deploy το
 Cohesion: 0.20
 Nodes (8): 1. Tech stack, 2. Μοντέλο πολλαπλών πελατών (multi-tenant), 3. Data model, 4. Ασφάλεια (built-in), 5. Οθόνες (MVP), 7. Επόμενα βήματα (setup), LabPortal — Σχέδιο & Αρχιτεκτονική, Σχέση οντοτήτων
 
-### Community 81 - "s"
-Cohesion: 0.27
-Nodes (7): c(), i(), n(), s(), o(), s, se()
-
-### Community 82 - "nm"
-Cohesion: 0.33
-Nodes (9): es(), hf(), lf(), lu(), nm(), ns(), ou(), sf() (+1 more)
-
 ### Community 83 - "LabPortal"
 Cohesion: 0.22
 Nodes (9): Demo με πραγματικά δεδομένα μονάδας, Deploy, LabPortal, 🔎 Live demo (χωρίς backend), Setup (χειροκίνητα, χωρίς GitHub integration), Stack, Tests, Δομή (+1 more)
-
-### Community 84 - "The Process"
-Cohesion: 0.25
-Nodes (8): Step 1: Detect before you ask, Step 2: Four questions, each with a default, Step 3: Write CONSTRAINTS.md, Step 4: Install what each dimension needs, Step 5: Wire it to the lifecycle, Step 6: Guard the bar itself, Step 7: Ratchets, when you don't have a number, The Process
 
 ### Community 85 - "Ασφάλεια"
 Cohesion: 0.25
@@ -459,52 +440,44 @@ Nodes (5): Έλεγχοι στον κώδικα, Ασφάλεια, Ρυθμίσ�
 Cohesion: 0.25
 Nodes (8): Αειφορία — RED III (μείωση εκπομπών GHG), Μεθοδολογία (Παράρτημα VI), Πηγές, Ρύθμιση μονάδας, Τι υπολογίζει, Υλοποίηση & έλεγχοι, Υποστρώματα εκτός προεπιλογών, Όριο άρθρου 29(10) — ηλεκτρισμός/θέρμανση/ψύξη από βιομάζα
 
-### Community 87 - "red3.js"
-Cohesion: 0.43
-Nodes (6): assess(), emissionValue(), energyShares(), mix(), savingFor(), threshold()
+### Community 87 - "security.test.mjs"
+Cohesion: 0.14
+Nodes (10): assess(), emissionValue(), energyShares(), mix(), savingFor(), threshold(), require, demo (+2 more)
 
 ### Community 88 - "6. Roadmap"
 Cohesion: 0.33
 Nodes (6): 6. Roadmap, Invitation flow (Φάση 3), Migrations, Migrations (συνέχεια), Storage (Φάση 4), Διαγράμματα χρόνου (κάθε καταχώρηση)
 
-### Community 90 - "mh"
-Cohesion: 0.40
-Nodes (5): dh(), gh(), mh(), ph(), Vh()
+### Community 89 - "a"
+Cohesion: 0.16
+Nodes (4): a(), h(), Q, x
 
-### Community 91 - "gf"
-Cohesion: 0.40
-Nodes (5): ds(), gf(), ps(), us(), vs()
+### Community 90 - "fh"
+Cohesion: 0.27
+Nodes (11): Bh(), bt(), dh(), fh(), lh(), mh(), nu(), ph() (+3 more)
 
 ### Community 92 - "4. Περιήγηση σεναρίων"
 Cohesion: 0.50
 Nodes (4): 4. Περιήγηση σεναρίων, Α. Κανονική λειτουργία, Β. Προβλήματα (με τα πραγματικά δεδομένα του demo), Γ. Έκτακτη ανάγκη (έλεγχος UI, `docs/ALERTS_EMAIL.md`, `supabase/functions/send-alerts`)
 
-### Community 94 - "dd"
-Cohesion: 0.67
-Nodes (4): dd(), nv(), vn(), vp()
-
-### Community 95 - "im"
-Cohesion: 0.50
-Nodes (4): im(), no(), oc(), tn()
-
 ## Knowledge Gaps
 - **2 isolated node(s):** `PGOPTIONS`, `MAP`
-  These have ≤1 connection - possible missing edges or undocumented components. (Counts symbols only; 1028 node(s) total have ≤1 connection when file, concept and rationale nodes are included.)
-- **11 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
+  These have ≤1 connection - possible missing edges or undocumented components. (Counts symbols only; 1029 node(s) total have ≤1 connection when file, concept and rationale nodes are included.)
+- **9 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
 
 ## Suggested Questions
 _Questions this graph is uniquely positioned to answer:_
 
-- **Why does `make_xlsx_lib()` connect `make_xlsx_lib` to `gr`, `T`, `da`, `dm`, `ua`, `pv`, `pa`, `pd`, `nm`, `im`, `mh`, `gf`, `kt`, `dd`, `a`?**
-  _High betweenness centrality (0.134) - this node is a cross-community bridge._
+- **Why does `make_xlsx_lib()` connect `make_xlsx_lib` to `gr`, `kt`, `dm`, `ua`, `dp`, `pa`, `em`, `fh`, `kt`, `a`?**
+  _High betweenness centrality (0.130) - this node is a cross-community bridge._
 - **Are the 167 inferred relationships involving `make_xlsx_lib()` (e.g. with `ao()` and `au()`) actually correct?**
   _`make_xlsx_lib()` has 167 INFERRED edges - model-reasoned connections that need verification._
 - **What connects `PGOPTIONS`, `MAP` to the rest of the system?**
   _2 weakly-connected nodes found - possible documentation gaps or missing edges._
 - **Should `record_demo_video.mjs` be split into smaller, more focused modules?**
   _Cohesion score 0.11857707509881422 - nodes in this community are weakly interconnected._
-- **Why does `te()` connect `a` to `re`, `ua`, `make_xlsx_lib`, `T`?**
-  _High betweenness centrality (0.091) - this node is a cross-community bridge._
+- **Why does `te()` connect `a` to `re`, `ua`, `make_xlsx_lib`?**
+  _High betweenness centrality (0.089) - this node is a cross-community bridge._
 - **Are the 59 inferred relationships involving `a()` (e.g. with `B()` and `h()`) actually correct?**
   _`a()` has 59 INFERRED edges - model-reasoned connections that need verification._
 - **Should `demo_smoke.mjs` be split into smaller, more focused modules?**

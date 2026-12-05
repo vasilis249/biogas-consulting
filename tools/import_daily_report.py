@@ -6,6 +6,7 @@ the JSON the demo build can load instead of its synthetic data.
 
     python3 -I tools/import_daily_report.py REPORT.xlsx OUT.json [--name "Plant name"] [--digesters 3000,3000,2000]
                                             [--eta-el 0.40] [--substrates PROPS.xlsx [--substrates-sheet NAME]]
+                                            [--shift-sheet "SHEET=+1" …]
 
 --digesters: active volume (m³) of each digester. The report's feed is for the whole plant,
 so OLR / HRT are computed on the total volume; the split per digester is not guessed.
@@ -13,6 +14,8 @@ so OLR / HRT are computed on the total volume; the split per digester is not gue
 --substrates: a sheet with the plant's own substrate data (columns «substrate», «DM %», «VS/DM %»,
 «m3 CH4/tVS», optional «% CH4» and «euro/m3ch4»). Rows are matched to the report's substrates by
 PROPS_ALIAS; unmatched rows are listed, never guessed. --substrates-sheet picks the sheet (default: the first).
+--shift-sheet: a sheet whose dates were copied from another month and never updated (check the cumulative
+hours / MWh counters against the neighbouring sheets first): its dates are moved by that many months.
 
 * Columns are matched by header name (the layout changes over the years); the
   header row is the one containing "pig". Unknown columns are reported, not guessed.
@@ -98,7 +101,17 @@ def counter_col(rows, dcol):
     return None
 
 
-def read(path):
+def shift_months(d, k):
+    """d moved by k months; a month-end stays a month-end (the «last day of the previous month» row)."""
+    y, m = divmod(d.month - 1 + k, 12)
+    y, m = d.year + y, m + 1
+    last = (datetime.date(y + (m == 12), m % 12 + 1, 1) - datetime.timedelta(days=1)).day
+    month_end = (d + datetime.timedelta(days=1)).month != d.month
+    return d.replace(year=y, month=m, day=last if month_end else min(d.day, last))
+
+
+def read(path, shifts=None):
+    shifts = shifts or {}
     wb = openpyxl.load_workbook(path, data_only=True)
     cands = collections.defaultdict(list)   # date → [(score, rec, sheet)]
     unknown, warn = collections.Counter(), []
@@ -118,6 +131,12 @@ def read(path):
                 if dcol < len(r) and isinstance(r[dcol], datetime.datetime)]
         if not rows:
             continue
+        if ws.title in shifts:                              # a sheet whose dates were never updated (--shift-sheet)
+            k = shifts[ws.title]
+            a, b = rows[0][dcol].date(), rows[-1][dcol].date()
+            rows = [tuple(datetime.datetime.combine(shift_months(v.date(), k), datetime.time()) if j == dcol else v
+                          for j, v in enumerate(r)) for r in rows]
+            warn.append(f"[{ws.title}] ημερομηνίες {a} … {b} μετατοπίστηκαν {k:+d} μήνα → {rows[0][dcol].date()} … {rows[-1][dcol].date()} (--shift-sheet)")
         # header → field; repeated «operating hours / mwh» = cumulative counter first, then the day
         cols, seen = {}, collections.Counter()
         for j, v in enumerate(hdr[1]):
@@ -259,7 +278,14 @@ def main():
         sys.exit("--eta-el: κλάσμα, π.χ. 0.42")
     sheet = sys.argv[sys.argv.index("--substrates-sheet") + 1] if "--substrates-sheet" in sys.argv else None
     props, unmatched = read_props(sys.argv[sys.argv.index("--substrates") + 1], sheet) if "--substrates" in sys.argv else ({}, [])
-    days, unknown, warn = read(src)
+    shifts = {}
+    for i, a in enumerate(sys.argv):                         # --shift-sheet "JUN25=+1" (repeatable)
+        if a == "--shift-sheet":
+            nm, _, k = sys.argv[i + 1].rpartition("=")
+            if not nm or not re.fullmatch(r"[+-]?\d+", k):
+                sys.exit('--shift-sheet: ΦΥΛΛΟ=+1 (μήνες), π.χ. --shift-sheet "JUN25=+1"')
+            shifts[nm] = int(k)
+    days, unknown, warn = read(src, shifts)
     mwh = sorted(r["mwh"] for r in days if r.get("mwh"))
     h = [r for r in days if r.get("mwh") and r.get("h")]
     # electrical output per running hour: the 99th percentile is a conservative nameplate estimate
