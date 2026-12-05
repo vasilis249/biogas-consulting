@@ -5,14 +5,14 @@ materials fed per substrate, CHP operating hours / MWh, CH4 %, comments) into
 the JSON the demo build can load instead of its synthetic data.
 
     python3 -I tools/import_daily_report.py REPORT.xlsx OUT.json [--name "Plant name"] [--digesters 3000,3000,2000]
-                                            [--eta-el 0.40] [--substrates PROPS.xlsx]
+                                            [--eta-el 0.40] [--substrates PROPS.xlsx [--substrates-sheet NAME]]
 
 --digesters: active volume (m³) of each digester. The report's feed is for the whole plant,
 so OLR / HRT are computed on the total volume; the split per digester is not guessed.
 --eta-el: electrical efficiency of the CHP (fraction, e.g. 0.42); otherwise the indicative 0.40.
 --substrates: a sheet with the plant's own substrate data (columns «substrate», «DM %», «VS/DM %»,
 «m3 CH4/tVS», optional «% CH4» and «euro/m3ch4»). Rows are matched to the report's substrates by
-PROPS_ALIAS; unmatched rows are listed, never guessed.
+PROPS_ALIAS; unmatched rows are listed, never guessed. --substrates-sheet picks the sheet (default: the first).
 
 * Columns are matched by header name (the layout changes over the years); the
   header row is the one containing "pig". Unknown columns are reported, not guessed.
@@ -75,6 +75,8 @@ PROPS_ALIAS = {
     "cheese sludge production": "milk", "pig manure": "pig", "maize silage": "corn_silage",
     "fruit pulp": "orange", "corn flour": "dry_corn", "olive paste": "olive", "katsigaros": "katsigaros",
     "rendering flesh wast": "slaughter", "rendering flesh waste": "slaughter",
+    "slaughterhouse water treatment": "slaughter", "beer sludge": "beer", "glycerin": "glycerin",
+    "soappaste": "soapstock", "corn powder": "dry_corn",
 }
 IGNORED = {"output / hour", "plant efficiency", "glykerine balance", "soapstoak balance", "soapstoke balance"}
 SKIP_SHEETS = {"Historic DATA", "GRAPHICS"}
@@ -215,9 +217,10 @@ def read(path):
     return days, unknown, warn
 
 
-def read_props(path):
+def read_props(path, sheet=None):
     """The plant's own substrate data (TS, VS, BMP, CH4 %, cost) → {key: {...}}, plus unmatched names."""
-    ws = openpyxl.load_workbook(path, data_only=True).worksheets[0]
+    wb = openpyxl.load_workbook(path, data_only=True)
+    ws = wb[sheet] if sheet else wb.worksheets[0]
     rows = list(ws.iter_rows(values_only=True))
     hi = next(i for i, r in enumerate(rows) if r and r[0] and norm(r[0]) == "substrate")
     hdr = [norm(v) if v else "" for v in rows[hi]]
@@ -231,6 +234,8 @@ def read_props(path):
         if dm is None or vs is None or bmp is None:
             continue
         key = PROPS_ALIAS.get(norm(r[0]))
+        if key in props:                                             # first row wins (sheets repeat names further down)
+            continue
         if not key:
             unmatched.append(r[0].strip())
             continue
@@ -252,7 +257,8 @@ def main():
     eta = float(sys.argv[sys.argv.index("--eta-el") + 1]) if "--eta-el" in sys.argv else None
     if eta is not None and not 0 < eta < 1:
         sys.exit("--eta-el: κλάσμα, π.χ. 0.42")
-    props, unmatched = read_props(sys.argv[sys.argv.index("--substrates") + 1]) if "--substrates" in sys.argv else ({}, [])
+    sheet = sys.argv[sys.argv.index("--substrates-sheet") + 1] if "--substrates-sheet" in sys.argv else None
+    props, unmatched = read_props(sys.argv[sys.argv.index("--substrates") + 1], sheet) if "--substrates" in sys.argv else ({}, [])
     days, unknown, warn = read(src)
     mwh = sorted(r["mwh"] for r in days if r.get("mwh"))
     h = [r for r in days if r.get("mwh") and r.get("h")]
@@ -260,7 +266,7 @@ def main():
     rate = sorted(r["mwh"] / r["h"] for r in h if r["h"] >= 12)
     cap_kw = round(rate[int(len(rate) * 0.99)] * 1000 / 50) * 50 if rate else None
     subs = collections.Counter(k for r in days for k in r["f"])
-    data = {"source": src.split("/")[-1], "plant": {"name": name, "capacity_kw_estimate": cap_kw, "digesters_m3": digesters, "eta_el": eta},
+    data = {"source": src.split("/")[-1], "props_source": (sys.argv[sys.argv.index("--substrates") + 1].split("/")[-1] + (f" · {sheet}" if sheet else "")) if props else None, "plant": {"name": name, "capacity_kw_estimate": cap_kw, "digesters_m3": digesters, "eta_el": eta},
             "substrate_props": props,
             "first": days[0]["d"], "last": days[-1]["d"], "substrates": dict(subs), "days": days}
     with open(out, "w", encoding="utf-8") as fh:
