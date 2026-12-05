@@ -616,6 +616,10 @@ await page.click("#fl-chart .tc-tbl"); await page.click('#fl-chart [data-days="3
 await page.evaluate(() => { const D = window.__BIOGAS_DEMO_DB__; D.feeding = D.feeding.filter(f => !String(f.id).startsWith("bulk-")); });
 
 console.log("Click a day in the chart → the day in detail, editable");
+{ // planner: a calibrated forecast tile next to the raw «Αναμ. ηλεκτρ.»
+  await go("feeding"); await waitFor(async () => /MWh/.test(await page.$eval("#pl-fc-tile", e => e.textContent).catch(() => "")), 5000);
+  check(/Πρόβλεψη παραγωγής≈ [\d.,]+ MWh/.test((await page.$eval("#pl-fc-tile", e => e.textContent)).replace(/\s+/g, " ")), "planner: «Πρόβλεψη παραγωγής» for the planned day");
+}
 {
 const isoFromTitle = t => { const M = { Ιανουαρίου: 1, Φεβρουαρίου: 2, Μαρτίου: 3, Απριλίου: 4, Μαΐου: 5, Ιουνίου: 6, Ιουλίου: 7, Αυγούστου: 8, Σεπτεμβρίου: 9, Οκτωβρίου: 10, Νοεμβρίου: 11, Δεκεμβρίου: 12 };
   const m = t.match(/(\d+) (\S+) (\d{4})/); return `${m[3]}-${String(M[m[2]]).padStart(2, "0")}-${String(m[1]).padStart(2, "0")}`; };
@@ -627,6 +631,10 @@ const fTitle = await page.$eval(".modal h3", e => e.textContent), fDay = isoFrom
 const unitsShown = await page.$$eval(".modal .dm-unit", s => s.map(x => x.dataset.unit));
 const dbUnits = await db(d => [...new Set(window.__BIOGAS_DEMO_DB__.feeding.filter(f => f.feed_date === d).map(f => f.unit_id))], fDay);
 check(/^Τροφοδοσία — /.test(fTitle) && unitsShown.length === dbUnits.length, `Enter opens «${fTitle}» with every digester fed that day (${unitsShown.length})`);
+await waitFor(async () => (await page.$(".modal .dm-fc")) !== null, 4000);
+const fcTxt = await page.$eval(".modal .dm-fc", e => e.textContent.replace(/\s+/g, " ")).catch(() => "");
+check(/Πρόβλεψη παραγωγής: ≈ [\d.,]+ MWh/.test(fcTxt) && /πιθανό εύρος [\d.,]+–[\d.,]+ MWh/.test(fcTxt) && /Πραγματική: [\d.,]+ MWh/.test(fcTxt),
+  "the day window forecasts the production (range, and the actual next to it)");
 const secInfo = await page.$$eval(".modal .dm-unit", s => s.map(x => [x.dataset.unit, x.querySelectorAll(".dm-m").length]));
 const dmU = (secInfo.find(x => x[1] > 0) || secInfo[0])[0], sec = `.modal .dm-unit[data-unit="${dmU}"]`;
 const before = await db(({ d, u }) => window.__BIOGAS_DEMO_DB__.feeding.filter(f => f.feed_date === d && f.unit_id === u).map(f => [f.feedstock_id, Number(f.mass_t)]), { d: fDay, u: dmU });

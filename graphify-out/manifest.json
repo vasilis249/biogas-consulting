@@ -72,9 +72,9 @@
     "semantic_hash": ""
   },
   "tests/e2e/demo_smoke.mjs": {
-    "mtime": 1796476208.73904,
-    "seen": 1796476794.1261773,
-    "ast_hash": "f08112a79180ccdd9ddf6d60b4dc5512",
+    "mtime": 1796480545.509633,
+    "seen": 1796480700.6845257,
+    "ast_hash": "f3eb4ccf3b76abf02b6cf7d04aa6b3c1",
     "semantic_hash": ""
   },
   "tests/fixtures/daily_report_sample.json": {
@@ -420,15 +420,15 @@
     "semantic_hash": ""
   },
   "README.md": {
-    "mtime": 1796476894.7230873,
-    "seen": 1796476903.3375413,
-    "ast_hash": "f7f363f558236e725ecb626d76106e2c",
+    "mtime": 1796480699.1196918,
+    "seen": 1796480700.685624,
+    "ast_hash": "dd36b2e6733aa465ae6a3b2769d35a19",
     "semantic_hash": ""
   },
   "demo/index.html": {
-    "mtime": 1796476633.8841815,
-    "seen": 1796476794.1272101,
-    "ast_hash": "311b96de023a8ccb821286766b007f05",
+    "mtime": 1796480521.3998733,
+    "seen": 1796480700.6856253,
+    "ast_hash": "83c6afd7ccec0185a84b0f76873a970a",
     "semantic_hash": ""
   },
   "docs/ALERTS_EMAIL.md": {
@@ -468,9 +468,9 @@
     "semantic_hash": ""
   },
   "index.html": {
-    "mtime": 1796476471.9841757,
-    "seen": 1796476794.1272924,
-    "ast_hash": "f75c3f16f030f76e51537525a295df9b",
+    "mtime": 1796480521.3558733,
+    "seen": 1796480700.6857321,
+    "ast_hash": "84d97e7562c61c1e74410fac678b73ec",
     "semantic_hash": ""
   },
   "lib/vendor/591.supabase.js": {

@@ -1,7 +1,7 @@
 # Graph Report - biogas-consulting  (2026-12-05)
 
 ## Corpus Check
-- 116 files · ~249,558 words
+- 116 files · ~250,833 words
 - Verdict: corpus is large enough that graph structure adds value.
 - Unclassified: 6 file(s) not represented in the graph (top: (none) 5, .toml 1)
 
@@ -11,7 +11,7 @@
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `11834513`
+- Built from commit: `35002164`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
@@ -469,7 +469,7 @@ Nodes (4): 4. Περιήγηση σεναρίων, Α. Κανονική λειτ
 _Questions this graph is uniquely positioned to answer:_
 
 - **Why does `make_xlsx_lib()` connect `make_xlsx_lib` to `gr`, `kt`, `dm`, `ua`, `dp`, `pa`, `em`, `fh`, `kt`, `a`?**
-  _High betweenness centrality (0.130) - this node is a cross-community bridge._
+  _High betweenness centrality (0.141) - this node is a cross-community bridge._
 - **Are the 167 inferred relationships involving `make_xlsx_lib()` (e.g. with `ao()` and `au()`) actually correct?**
   _`make_xlsx_lib()` has 167 INFERRED edges - model-reasoned connections that need verification._
 - **What connects `PGOPTIONS`, `MAP` to the rest of the system?**
@@ -477,7 +477,7 @@ _Questions this graph is uniquely positioned to answer:_
 - **Should `record_demo_video.mjs` be split into smaller, more focused modules?**
   _Cohesion score 0.11857707509881422 - nodes in this community are weakly interconnected._
 - **Why does `te()` connect `a` to `re`, `ua`, `make_xlsx_lib`?**
-  _High betweenness centrality (0.089) - this node is a cross-community bridge._
+  _High betweenness centrality (0.083) - this node is a cross-community bridge._
 - **Are the 59 inferred relationships involving `a()` (e.g. with `B()` and `h()`) actually correct?**
   _`a()` has 59 INFERRED edges - model-reasoned connections that need verification._
 - **Should `demo_smoke.mjs` be split into smaller, more focused modules?**

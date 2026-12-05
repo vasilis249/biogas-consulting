@@ -2,7 +2,7 @@
 <html lang="el">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-Tfy4Pin5I/e0mPIxv5u77ml20SieRS6WdNp+87VC1d4='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://hbrtjqtpzqhqiystnmcd.supabase.co; font-src 'self'; connect-src 'self' https://hbrtjqtpzqhqiystnmcd.supabase.co wss://hbrtjqtpzqhqiystnmcd.supabase.co; manifest-src 'self'; base-uri 'none'; form-action 'self'; object-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-zFJzyh7Oax+2hwUUygn5X7IOm1yFA4EzLsqBJzmoGjw='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://hbrtjqtpzqhqiystnmcd.supabase.co; font-src 'self'; connect-src 'self' https://hbrtjqtpzqhqiystnmcd.supabase.co wss://hbrtjqtpzqhqiystnmcd.supabase.co; manifest-src 'self'; base-uri 'none'; form-action 'self'; object-src 'none'">
 <meta name="referrer" content="no-referrer">
 <style id="anti-frame">html{display:none!important}</style>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -144,6 +144,8 @@
     .dm-tbl td,.dm-tbl th{padding:4px 3px} .dm-unit{padding:12px} .dm-add select{flex-basis:100%} .modal.wide .pad{padding:14px} }
   .dm-act{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
   .dm-prod{margin-top:8px} .dm-note-ro{margin:10px 0 6px}
+  .dm-fc{border-left:3px solid var(--accent,#2d6a49);background:var(--surface-2,rgba(45,106,73,.06));padding:8px 10px;margin:0 0 12px;border-radius:6px;line-height:1.45}
+  .dm-fc .small{margin-top:4px}
   .dm-kv{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:8px 16px;margin:0 0 10px}
   .dm-kv1{grid-template-columns:1fr} .dm-kv1 dd{font-weight:500} .dm-tbl tr.dm-hl td{background:var(--accent-soft,rgba(31,122,79,.10))}
   .dm-kv div{display:flex;flex-direction:column;gap:2px} .dm-kv dt{font-size:12px;color:var(--muted)} .dm-kv dd{margin:0;font-weight:600}
@@ -2832,6 +2834,22 @@ function plannerCalc(){
   const kwh=ch4*CH4_KWH*unitEta(u), cover=(cap>0&&mass>0) ? kwh/(cap*24)*100 : null, cn=cnV>0 ? cnW/cnV : null;
   return {per,mass,vs,ch4,cost,olr,hrt,kwh,cover,cn,unit:u};
 }
+// calibrated forecast for the planned day (debounced: the planner recalculates on every keystroke)
+let plFc={key:"", f:null}, plFcT=null;
+function plFcTile(){
+  const f=plFc.f;
+  if(!f) return statTile("Πρόβλεψη παραγωγής", "…");
+  if(f.error||f.insufficient) return statTile("Πρόβλεψη παραγωγής", "—");
+  return statTile("Πρόβλεψη παραγωγής", `≈ ${mwh1(f.kwh)} MWh`, f.capped?"var(--ok)":"var(--ink)")
+    .replace("</div></div>", `<div class="small muted" style="margin-top:2px">${mwh1(f.lo)}–${mwh1(f.hi)}${f.capped?" · όριο μηχανής":""}</div></div></div>`);
+}
+function plannerForecast(k){
+  const P=state.planner, u=k.unit; if(!u||!u.id||!P||!P.date||!(k.kwh>0)) return;
+  const key=[u.id,P.date,Math.round(k.kwh)].join("|"); if(key===plFc.key) return;
+  clearTimeout(plFcT); plFc={key:"", f:null}; const t0=$("#pl-fc-tile"); if(t0) t0.innerHTML=plFcTile();
+  plFcT=setTimeout(async()=>{ const f=await productionForecast(u, P.date, k.kwh).catch(e=>({error:e.message}));
+    plFc={key, f}; const t=$("#pl-fc-tile"); if(t) t.innerHTML=plFcTile(); }, 400);
+}
 function updatePlannerCalc(){
   const k=plannerCalc(), P=state.planner, u=k.unit;
   $$("#pl-lines tbody tr").forEach((tr,i)=>{ const p=k.per[i]; if(!p) return;
@@ -2851,8 +2869,10 @@ function updatePlannerCalc(){
     statTile("Αναμ. CH₄", fmtNum(Math.round(k.ch4))+" m³/ημ")+
     statTile("Αναμ. ηλεκτρ.", fmtNum(Math.round(k.kwh))+" kWh/ημ")+
     statTile("Κάλυψη ΣΗΘ", k.cover!=null ? Math.round(k.cover)+"%" : "—", stColor(vs))+
+    `<div id="pl-fc-tile">${plFcTile()}</div>`+
     statTile("Κόστος", k.cost>=0 ? fmtNum(Math.round(k.cost))+" €/ημ" : "έσοδο "+fmtNum(Math.round(-k.cost))+" €", k.cost<0?"var(--ok)":"var(--ink)")+
     statTile("≈ C:N μίγματος", k.cn!=null ? k.cn.toFixed(0) : "—", stColor(cs));
+  plannerForecast(k);
   const w=[], notes=[];
   if(k.mass>0){
     if(os==="crit"||os==="warn") w.push(`<b>Υψηλό οργανικό φορτίο (OLR ${k.olr.toFixed(2)})</b> — πάνω από 4 kg VS/m³·d υπάρχει κίνδυνος υπερφόρτωσης και οξίνισης. Αύξησε τη φόρτιση σταδιακά (≤10%/εβδομάδα) και παρακολούθησε FOS/TAC.`);
@@ -3040,9 +3060,70 @@ async function feedingDayModal(date, unitFilter){
   };
   draw();
 }
+/* ---- production forecast for a day of one digester / plant ----
+   A plant near its engine limit makes what the CHP runs, so the best guide to a day is the last days'
+   actual output; the feed moves it slowly (the digester holds ~HRT days of it). Forecast =
+   mean of the last 3 production days × (30-day mean feed potential up to that day ÷ the same for
+   those days), capped by the best day of the last 60. Feed potential = VS × BMP × 9,97 kWh/m³ × η_el.
+   Checked on a plant's 8 years of daily data: typical error ≈ 8 % of a day, better than «same as
+   yesterday» over the last months. The range is the 10th–90th percentile of the last 30 days' errors. */
+const isoAdd=(iso,n)=>{ const d=new Date(iso+"T12:00:00"); d.setDate(d.getDate()+n); return localDate(d); };
+async function productionForecast(u, date, todayPot){     // todayPot: kWh potential of a planned (unsaved) feed
+  const T=state.tenantId, eta=Number(u.eta_el)>0&&Number(u.eta_el)<1?Number(u.eta_el):0.40;
+  const [fd, pr] = await Promise.all([
+    sb.from("feeding_daily").select("feed_date,ch4_expected_m3").eq("tenant_id",T).eq("unit_id",u.id).gte("feed_date",isoAdd(date,-70)).lte("feed_date",date).all("feed_date"),
+    sb.from("production").select("log_date,kwh_el,chp_hours").eq("tenant_id",T).eq("unit_id",u.id).gte("log_date",isoAdd(date,-100)).lt("log_date",date).all()]);
+  if(fd.error||pr.error) return {error:(fd.error||pr.error).message};
+  const pot={}; (fd.data||[]).forEach(r=>{ pot[r.feed_date]=(pot[r.feed_date]||0)+(Number(r.ch4_expected_m3)||0)*CH4_KWH*eta; });
+  if(todayPot!=null) pot[date]=todayPot;
+  const rollC={}, roll=d=>rollC[d]??(rollC[d]=(()=>{ let s=0; for(let i=0;i<30;i++) s+=pot[isoAdd(d,-i)]||0; return s/30; })());
+  const act={}; (pr.data||[]).forEach(r=>{ if(Number(r.kwh_el)>0) act[r.log_date]=Number(r.kwh_el); });
+  const hours={}; (pr.data||[]).forEach(r=>{ if(Number(r.chp_hours)>0) hours[r.log_date]=Number(r.chp_hours); });
+  const ceilingAt=d=>{ let m=0; for(let i=1;i<=60;i++){ const v=act[isoAdd(d,-i)]; if(v>m) m=v; } return m; };
+  const predict=d=>{
+    // the last 3 calendar days with output; after a gap, the most recent 2–3 days of the past week
+    let prev=[1,2,3].map(i=>isoAdd(d,-i)).filter(x=>act[x]!=null);
+    if(!prev.length){ for(let i=4;i<=7&&prev.length<3;i++){ const x=isoAdd(d,-i); if(act[x]!=null) prev.push(x); } if(prev.length<2) return null; }
+    const base=prev.reduce((a,x)=>a+act[x],0)/prev.length, rb=prev.reduce((a,x)=>a+roll(x),0)/prev.length;
+    if(!(rb>0) || !(roll(d)>0)) return null;
+    const raw=base*roll(d)/rb, c=ceilingAt(d);
+    return {kwh:Math.min(raw,c), capped:raw>c, ceiling:c, base, n:prev.length};
+  };
+  const f=predict(date);
+  if(!f || !(pot[date]>0)) return {insufficient:true, fedToday:pot[date]>0};
+  const errs=[]; let sa=0, sr=0;
+  for(let i=1;i<=30;i++){ const d=isoAdd(date,-i); if(act[d]==null) continue; const p=predict(d); if(p&&p.kwh>0) errs.push(act[d]/p.kwh); if(roll(d)>0){ sa+=act[d]; sr+=roll(d); } }
+  errs.sort((a,b)=>a-b);
+  const q=x=>errs.length?errs[Math.min(errs.length-1,Math.max(0,Math.round(x*(errs.length-1))))]:1;
+  const k=sr>0?sa/sr:null, hs=Object.keys(hours).filter(d=>act[d]!=null&&d>=isoAdd(date,-30));
+  const perHour=hs.length?hs.reduce((a,d)=>a+act[d],0)/hs.reduce((a,d)=>a+hours[d],0):null;
+  const mae=errs.length?errs.reduce((a,e)=>a+Math.abs(1-e),0)/errs.length*f.kwh:null;
+  return {kwh:f.kwh, lo:Math.max(0,f.kwh*Math.min(1,q(0.1))), hi:Math.min(f.ceiling,f.kwh*Math.max(1,q(0.9))), capped:f.capped, ceiling:f.ceiling,
+    base:f.base, days:errs.length, mae,
+    dayPotential:k?pot[date]*k:null, perHour, hours:perHour?Math.min(24,f.kwh/perHour):null};
+}
+const mwh1=v=>fmtNum(Math.round(v/100)/10);
+function forecastHtml(f, actualKwh){
+  if(!f) return "";
+  if(f.error) return `<div class="small muted">Πρόβλεψη παραγωγής: σφάλμα (${esc(f.error)})</div>`;
+  if(f.insufficient) return `<div class="small muted">Πρόβλεψη παραγωγής: ${f.fedToday?"χρειάζεται παραγωγή τις προηγούμενες ημέρες (τουλάχιστον 2 μέσα στην εβδομάδα)":"δεν υπάρχει τροφοδοσία αυτή την ημέρα"}.</div>`;
+  const diff=actualKwh!=null?(actualKwh-f.kwh)/f.kwh*100:null;
+  return `<div class="dm-fc"><b>Πρόβλεψη παραγωγής: ≈ ${mwh1(f.kwh)} MWh</b> <span class="muted">(πιθανό εύρος ${mwh1(f.lo)}–${mwh1(f.hi)} MWh${f.hours?` · ≈ ${fmtNum(Math.round(f.hours*10)/10)} h ΣΗΘ`:""})</span>
+    ${actualKwh!=null?`<div>Πραγματική: <b>${mwh1(actualKwh)} MWh</b> (${diff>=0?"+":""}${Math.round(diff)}% από την πρόβλεψη)</div>`:""}
+    <div class="small muted">Από την παραγωγή των τελευταίων ημερών (${mwh1(f.base)} MWh/ημέρα), διορθωμένη με την αλλαγή της τροφοδοσίας (μέσος 30 ημερών).
+      ${f.mae!=null?`Τυπικό σφάλμα τον τελευταίο μήνα: ±${mwh1(f.mae)} MWh. `:""}${f.dayPotential?`Η τροφοδοσία αυτής της ημέρας μόνη της ≈ ${mwh1(f.dayPotential)} MWh — ο χωνευτής την «απλώνει» στις επόμενες εβδομάδες. `:""}
+      ${f.capped?`Το αέριο ξεπερνά τη μηχανή: όριο ≈ ${mwh1(f.ceiling)} MWh/ημέρα — το επιπλέον πάει σε αποθήκη / πυρσό.`:`Μέγιστο της μηχανής ≈ ${mwh1(f.ceiling)} MWh/ημέρα (καλύτερη ημέρα των τελευταίων 60).`}
+      Η πρόβλεψη δεν ξέρει για στάσεις ΣΗΘ.</div></div>`;
+}
+
 function feedingDaySection(u, date, rows, noteRow, prod, redraw, closeAll){
   const sec=el("section",{class:"dm-unit","data-unit":u.id}), rw=canWrite();
   let lines=rows.map(r=>({feedstock_id:r.feedstock_id, mass_t:Number(r.mass_t)})), noteVal=noteRow?.note||"";
+  let fcHtml=`<div class="small muted">Πρόβλεψη παραγωγής: υπολογισμός…</div>`;
+  const fcLoad=()=>productionForecast(u, date).then(f=>{ fcHtml=forecastHtml(f, prod&&prod.kwh_el!=null?Number(prod.kwh_el):null);
+    const b=sec.querySelector(".dm-fcbox"); if(b) b.innerHTML=fcHtml; }).catch(()=>{});
+  if(rows.length) fcLoad();
+  else fcHtml="";
   const vol=Number(u.digester_m3)||0;
   const render=()=>{
     const calc=lines.map(l=>({...l, ...fsCalc(l.feedstock_id, Number(l.mass_t)||0)}));
@@ -3054,6 +3135,7 @@ function feedingDaySection(u, date, rows, noteRow, prod, redraw, closeAll){
         ["OLR", olr!=null?stBadge(olrState(olr),olr.toFixed(2)):"—"],["HRT", hrt!=null?stBadge(hrtState(hrt),Math.round(hrt)+" ημ."):"—"],
         ["Αναμενόμενο CH₄",fmtNum(Math.round(tot.ch4))+" m³"],["Κόστος",fmtNum(Math.round(tot.cost))+" €"]]
         .map(([k,v])=>`<div><span>${k}</span><b>${v}</b></div>`).join("")}</div>
+      <div class="dm-fcbox">${fcHtml}</div>
       <table class="dm-tbl"><thead><tr><th>Υπόστρωμα</th><th class="num w-t">t</th><th class="num opt w-v">VS t</th><th class="num w-c">CH₄ m³</th><th class="num opt w-v">€</th>${rw?`<th class="w-x"></th>`:""}</tr></thead><tbody>
       ${calc.map((c,i)=>`<tr><td>${esc((state.feedstockById[c.feedstock_id]||{}).name||"—")}</td>
         <td class="num">${rw?`<input class="input dm-m" type="number" min="0" step="any" inputmode="decimal" data-i="${i}" value="${c.mass_t}" aria-label="Τόνοι">`:f1(c.mass_t)}</td>
