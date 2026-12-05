@@ -6,7 +6,7 @@
 #
 #  1. FRESH   : shim → db/schema.sql → db/seed.sql (×2, idempotent) → tests
 #  2. UPGRADE : shim → schema/seed/0006 as of $BASELINE (reproduces the old
-#               duplicate-parameter bug) → 0007, 0009, 0010–0014 (each ×2, idempotent;
+#               duplicate-parameter bug) → 0007, 0009, 0010–0014, ≥ 0015 (each ×2, idempotent;
 #               0010 also meets duplicated/impossible legacy production rows)
 #  3. Proves FRESH and UPGRADE end with the same schema (fingerprint diff).
 #
@@ -43,6 +43,9 @@ psqlx -d fresh -f db/schema.sql
 psqlx -d fresh -f db/seed.sql
 psqlx -d fresh -f db/seed.sql
 ok "schema + seed applied (seed re-run is idempotent)"
+for m in db/migrations/00[1-9][5-9]_*.sql db/migrations/00[2-9][0-9]_*.sql; do   # ≥ 0015: not part of schema.sql
+  [ -e "$m" ] || continue; psqlx -d fresh -f "$m" >/dev/null; psqlx -d fresh -f "$m" >/dev/null
+done
 psqlx -d fresh -At -f tests/sql/fingerprint.sql > "$W/fresh.fp"
 psqlx -d fresh -f tests/sql/test_phase7.sql
 psqlx -d fresh -f tests/sql/test_phase10.sql
@@ -50,6 +53,7 @@ psqlx -d fresh -f tests/sql/test_phase11.sql
 psqlx -d fresh -f tests/sql/test_phase12.sql
 psqlx -d fresh -f tests/sql/test_phase13.sql
 psqlx -d fresh -f tests/sql/test_phase14.sql
+psqlx -d fresh -f tests/sql/test_phase15.sql
 
 echo "▶ supabase/migrations as the GitHub integration runs them (one transaction per file)"
 psqlx -d postgres -c "create database ghint"
@@ -121,6 +125,9 @@ ok "migration 0013 applied twice (idempotent)"
 psqlx -d upgraded -f db/migrations/0014_unit_digesters.sql >/dev/null
 psqlx -d upgraded -f db/migrations/0014_unit_digesters.sql >/dev/null
 ok "migration 0014 applied twice (idempotent)"
+for m in db/migrations/00[1-9][5-9]_*.sql db/migrations/00[2-9][0-9]_*.sql; do
+  [ -e "$m" ] || continue; psqlx -d upgraded -f "$m" >/dev/null; psqlx -d upgraded -f "$m" >/dev/null; ok "migration $(basename "$m" .sql) applied twice (idempotent)"
+done
 [ "$(psqlx -d upgraded -At -c "select red_class from feedstocks where category='manure' limit 1")" = "manure" ] \
   && ok "RED III class back-filled from category on upgrade"
 [ "$(psqlx -d upgraded -At -c "select count(*) - count(distinct code) from parameters where tenant_id is null")" = 0 ] \

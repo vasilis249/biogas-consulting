@@ -96,9 +96,9 @@
     "semantic_hash": ""
   },
   "tests/sql/run_local.sh": {
-    "mtime": 1796134567.8206923,
-    "seen": 1796469765.096452,
-    "ast_hash": "55efc7cccf13b49429578350374cdbec",
+    "mtime": 1796473074.4778402,
+    "seen": 1796473249.7772975,
+    "ast_hash": "570e9e2fc3a397108c32f0ba6b7a3880",
     "semantic_hash": ""
   },
   "tools/import_daily_report.py": {
@@ -426,15 +426,15 @@
     "semantic_hash": ""
   },
   "README.md": {
-    "mtime": 1796469603.8451743,
-    "seen": 1796469765.0965042,
-    "ast_hash": "522b57ceb0f007f2e51566c81128d983",
+    "mtime": 1796473248.566382,
+    "seen": 1796473249.7782319,
+    "ast_hash": "e8cc5a44750083204f1dea83b5e9a42e",
     "semantic_hash": ""
   },
   "demo/index.html": {
-    "mtime": 1796469584.8003252,
-    "seen": 1796469765.0965054,
-    "ast_hash": "f41f77418de215de4c52d02bb7f2a30b",
+    "mtime": 1796473098.6258335,
+    "seen": 1796473249.778233,
+    "ast_hash": "69eb2ef7f2b7a4198ec6acce93c2fd77",
     "semantic_hash": ""
   },
   "docs/ALERTS_EMAIL.md": {
@@ -474,9 +474,9 @@
     "semantic_hash": ""
   },
   "index.html": {
-    "mtime": 1796469584.7689798,
-    "seen": 1796469765.0965116,
-    "ast_hash": "311b49d8b4456c7b9237d63d0cf877a0",
+    "mtime": 1796473098.5127351,
+    "seen": 1796473249.778322,
+    "ast_hash": "d7cc788c090b0c58d12b1c640bbfda39",
     "semantic_hash": ""
   }
 }

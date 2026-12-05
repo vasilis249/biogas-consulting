@@ -3123,7 +3123,7 @@ function renderMembers(members){
    (members.length? table(
     ["Email","Όνομα","Ρόλος","Δραστηριότητα",""],
     members.map(p=>[esc(p.email||"—"),esc(p.full_name||"—"),
-      p.is_platform_admin?`<span class="badge ok">platform admin</span>`:roleSelect(p),
+      p.is_platform_admin?`<span class="badge ok">platform admin</span>`:(p.id===state.profile.id&&!state.profile.is_platform_admin)?`<span class="badge st" title="Τον δικό σου ρόλο τον αλλάζει άλλος διαχειριστής">${esc(p.role)}</span>`:roleSelect(p),
       activityBadge(p.last_seen),
       (state.profile.is_platform_admin && !p.is_platform_admin)?`<button class="btn ghost sm danger" data-rm="${p.id}">Αφαίρεση</button>`:""])
   ) : `<div class="empty">Κανένα μέλος σε αυτόν τον πελάτη.</div>`);

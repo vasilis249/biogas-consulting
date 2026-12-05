@@ -1,7 +1,7 @@
 # Graph Report - biogas-consulting  (2026-12-05)
 
 ## Corpus Check
-- 103 files · ~230,751 words
+- 106 files · ~232,762 words
 - Verdict: corpus is large enough that graph structure adds value.
 - Unclassified: 4 file(s) not represented in the graph (top: (none) 3, .toml 1)
 
@@ -11,7 +11,7 @@
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `0654b9c2`
+- Built from commit: `ac82f189`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
@@ -80,14 +80,14 @@
 ## God Nodes (most connected - your core abstractions)
 1. `Code Review and Quality` - 19 edges
 2. `Security Checklist` - 15 edges
-3. `Git Workflow and Versioning` - 15 edges
+3. `Security Checklist` - 15 edges
 4. `Security Checklist` - 15 edges
-5. `Security Checklist` - 15 edges
-6. `Test-Driven Development` - 15 edges
-7. `Documentation and ADRs` - 14 edges
-8. `Frontend UI Engineering` - 14 edges
-9. `Browser Testing with DevTools` - 13 edges
-10. `CI/CD and Automation` - 13 edges
+5. `Test-Driven Development` - 15 edges
+6. `Git Workflow and Versioning` - 15 edges
+7. `Frontend UI Engineering` - 14 edges
+8. `Documentation and ADRs` - 14 edges
+9. `Shipping and Launch` - 13 edges
+10. `Browser Testing with DevTools` - 13 edges
 
 ## Surprising Connections (you probably didn't know these)
 - `Call` --calls--> `handler()`  [EXTRACTED]

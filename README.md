@@ -34,6 +34,7 @@ db/migrations/0011_trends_daily_readings.sql      # συναγερμοί τάσ�
 db/migrations/0012_shift_incidents_maintenance.sql # βάρδια, συμβάντα, επαφές & κάρτες έκτακτης ανάγκης, συντήρηση ΣΗΘ
 db/migrations/0013_unit_chp_efficiency.sql       # η_el ΣΗΘ ανά μονάδα (αντί για σταθερό 40%)
 db/migrations/0014_unit_digesters.sql            # λίστα χωνευτών ανά μονάδα (εικόνα 3D, συνολικός όγκος)
+db/migrations/0015_account_guard.sql             # ο χρήστης μένει στον πελάτη του· πρόσκληση μόνο με επιβεβαιωμένο email
 docs/DESIGN.md                  # αρχιτεκτονική, data model, roadmap
 ```
 
