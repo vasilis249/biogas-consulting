@@ -708,8 +708,8 @@ await db(() => { const D = window.__BIOGAS_DEMO_DB__; D.feeding = D.feeding.filt
 }
 
 console.log("Sign-in by username; change password");
-check(await page.evaluate(() => loginEmail(" XHTAS ") === "xhtas@users.biogas.invalid" && loginEmail("a@b.gr") === "a@b.gr"
-  && shownLogin("xhtas@users.biogas.invalid") === "xhtas" && shownLogin("a@b.gr") === "a@b.gr" && isUsernameLogin("xhtas") && !isUsernameLogin("a@b.gr")),
+check(await page.evaluate(() => loginEmail(" Plant1 ") === "plant1@users.biogas.invalid" && loginEmail("a@b.gr") === "a@b.gr"
+  && shownLogin("plant1@users.biogas.invalid") === "plant1" && shownLogin("a@b.gr") === "a@b.gr" && isUsernameLogin("plant1") && !isUsernameLogin("a@b.gr")),
   "a username signs in as <name>@users.biogas.invalid and is shown as the name");
 await page.evaluate(() => go("security")); await sleep(500);
 await page.click("#btn-pass"); await sleep(200);

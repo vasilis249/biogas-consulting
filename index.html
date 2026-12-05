@@ -610,8 +610,8 @@ function showAuthLinkError(){
     ? "Ο σύνδεσμος του email έχει λήξει ή έχει ήδη χρησιμοποιηθεί. Αν επιβεβαίωνες λογαριασμό, δοκίμασε απλώς να συνδεθείς· αλλιώς ζήτησε νέο σύνδεσμο."
     : "Ο σύνδεσμος του email δεν ήταν έγκυρος: "+(h.get("error_description")||h.get("error")));
 }
-// Accounts given out by username: Supabase Auth needs an e-mail, so «xhtas» signs in as
-// xhtas@users.biogas.invalid (.invalid is reserved: no mail ever leaves for anyone else).
+// Accounts given out by username: Supabase Auth needs an e-mail, so «plant1» signs in as
+// plant1@users.biogas.invalid (.invalid is reserved: no mail ever leaves for anyone else).
 const LOGIN_DOMAIN="users.biogas.invalid";
 const loginEmail=v=>{ v=String(v||"").trim(); return v.includes("@") ? v : v.toLowerCase()+"@"+LOGIN_DOMAIN; };
 const isUsernameLogin=e=>String(e||"").toLowerCase().endsWith("@"+LOGIN_DOMAIN) || (!!e && !String(e).includes("@"));
