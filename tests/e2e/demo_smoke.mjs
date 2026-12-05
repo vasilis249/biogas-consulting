@@ -637,6 +637,76 @@ check(await page.inputValue("#prf-date") === pDay, "✎ opens the production for
 await page.click(".modal .head .btn"); await sleep(200);
 }
 
+console.log("Every chart opens its entries; «Όλα» shows every year");
+{
+const modalTitle = () => page.$eval(".modal h3", e => e.textContent);
+const closeModal = async () => { await page.click(".modal .head .btn"); await sleep(200); };
+const enterOnChart = async host => { await page.focus(`${host} .tc-scroll svg`); await sleep(120); await page.keyboard.press("Enter");
+  await waitFor(async () => (await page.$(".modal h3")) !== null); };
+// lab: the day's samples with their analyses; ✎ saves and the window comes back; ✕ removes one
+await go("bulk"); await waitFor(async () => (await page.$("#lab-chart .tc-scroll svg")) !== null); await sleep(1600);
+await enterOnChart("#lab-chart"); await waitFor(async () => (await page.$(".modal .dm-unit, .modal .empty:not(:empty)")) !== null);
+check(/^Αναλύσεις — /.test(await modalTitle()) && (await page.$$(".modal .dm-unit[data-sample]")).length > 0 && (await page.$(".modal tr.dm-hl")) !== null,
+  "lab chart: Enter opens the day's samples, the charted parameter highlighted");
+const lSec = ".modal .dm-unit[data-sample]", lId = await page.$eval(`${lSec} [data-dan-edit]`, b => b.dataset.danEdit);
+await page.click(`${lSec} [data-dan-edit="${lId}"]`); await sleep(300); await page.fill("#a-value", "4.321"); await page.click(".modal .foot .btn.primary"); await sleep(800);
+check(await db(id => window.__BIOGAS_DEMO_DB__.analyses.find(a => a.id === id).value, lId) === 4.321 && /^Αναλύσεις — /.test(await modalTitle()),
+  "✎ on an analysis saves and returns to the day's window");
+const nAn = await count("analyses"); await page.click(`.modal [data-dan-del="${lId}"]`); await sleep(700);
+check(await count("analyses") === nAn - 1, "✕ deletes the analysis from the window");
+await closeModal();
+// digestate
+await go("digestate"); await waitFor(async () => (await page.$("#dg-chart .tc-col")) !== null); await sleep(1600);
+await enterOnChart("#dg-chart"); await waitFor(async () => (await page.$(".modal .dm-unit, .modal .empty")) !== null);
+const gDay = await db(t => { const M = { Ιανουαρίου: 1, Φεβρουαρίου: 2, Μαρτίου: 3, Απριλίου: 4, Μαΐου: 5, Ιουνίου: 6, Ιουλίου: 7, Αυγούστου: 8, Σεπτεμβρίου: 9, Οκτωβρίου: 10, Νοεμβρίου: 11, Δεκεμβρίου: 12 };
+  const m = t.match(/(\d+) (\S+) (\d{4})/); return `${m[3]}-${String(M[m[2]]).padStart(2, "0")}-${String(m[1]).padStart(2, "0")}`; }, await modalTitle());
+const gN = await db(d => window.__BIOGAS_DEMO_DB__.digestate.filter(r => r.log_date === d).length, gDay);
+check(/^Χώνευμα — /.test(await modalTitle()) && gN > 0 && (await page.$$(".modal [data-del]")).length === gN, `digestate chart: the day's movements, ✎ / ✕ on each (${gN})`);
+await page.click(".modal [data-del]"); await sleep(700);
+check(await db(d => window.__BIOGAS_DEMO_DB__.digestate.filter(r => r.log_date === d).length, gDay) === gN - 1, "a digestate movement deleted from the window");
+await page.click(".modal [data-edit]").catch(() => {}); await sleep(300);
+if (await page.$("#dgf-date")) check(await page.inputValue("#dgf-date") === gDay, "✎ opens the digestate form on that movement");
+await closeModal();
+// alarms
+await go("alerts"); await waitFor(async () => (await page.$("#al-chart .tc-col")) !== null); await sleep(1600);
+await enterOnChart("#al-chart"); await waitFor(async () => (await page.$(".modal .dm-unit, .modal .empty")) !== null);
+check(/^Συναγερμοί — /.test(await modalTitle()) && (await page.$$(".modal .dm-unit")).length > 0, "alarms chart: the alarms opened that day");
+await closeModal();
+// lanes: a dot / bar opens the record
+const laneOpen = async (host, re, what) => {
+  const marks = await page.$$(`${host} .tc-mark.tc-clickable`);
+  check(marks.length > 0, `${what}: dots / bars are clickable (${marks.length})`); if (!marks.length) return false;
+  await marks[marks.length - 1].focus(); await page.keyboard.press("Enter"); await waitFor(async () => (await page.$(".modal h3")) !== null);
+  const t = await modalTitle(); check(re.test(t), `${what}: Enter opens «${t}»`); return true; };
+await go("shift"); await waitFor(async () => (await page.$("#sh-chart .tc-mark")) !== null);
+if (await laneOpen("#sh-chart", /^(Παράδοση βάρδιας|Εκκρεμότητα) — /, "shift timeline")) {
+  check((await page.$$(".modal .dm-act .btn")).length >= 2, "the record has its actions (✎ / ✕ …)"); await closeModal(); }
+await go("maintenance"); await waitFor(async () => (await page.$("#mt-chart .tc-mark")) !== null);
+if (await laneOpen("#mt-chart", /^Συντήρηση — /, "maintenance timeline")) {
+  const nMl = await count("maintenance_log"); await page.click(".modal .dm-act .btn.danger"); await sleep(700);
+  check(await count("maintenance_log") === nMl - 1 && (await page.$(".modal")) === null, "a service record deleted from its window"); }
+await go("incidents"); await waitFor(async () => (await page.$("#inc-chart .tc-mark")) !== null);
+if (await laneOpen("#inc-chart", /^Συμβάν — /, "incidents timeline")) { await page.click(".modal .dm-act .btn.primary"); await sleep(300);
+  check((await page.$("#if-kind")) !== null, "✎ opens the incident form"); await closeModal(); }
+// «Όλα»: a feeding entry three years ago appears only there
+const old = await db(() => { const d = daysAgoDate(3 * 365 + 20); window.__BIOGAS_DEMO_DB__.feeding.push({ id: "old-1", tenant_id: state.tenantId, unit_id: "un1",
+  feed_date: d, feedstock_id: "fs-maize", mass_t: 7, created_at: new Date().toISOString() }); return d; });
+await go("feeding"); await waitFor(async () => (await page.$("#fl-chart .tc-col")) !== null);
+const tblDays = async () => { await page.click("#fl-chart .tc-tbl"); await sleep(300);
+  const r = await page.$$eval("#fl-chart .tc-table tbody tr", r => r.map(x => x.cells[0].textContent)); await page.click("#fl-chart .tc-tbl"); return r; };
+const oldDmy = old.split("-").reverse().join("/");
+await page.click('#fl-chart [data-days="365"]'); await sleep(400);
+check(!(await tblDays()).some(d => d.includes(oldDmy)), "12 months: an entry three years ago is outside the chart");
+await page.click('#fl-chart [data-days="all"]'); await waitFor(async () => !(await page.$("#fl-chart.tc-busy")), 4000); await sleep(400);
+const allDays = await tblDays();
+check(await page.$eval('#fl-chart [data-days="all"]', b => b.getAttribute("aria-pressed") === "true" || b.classList.contains("on")) && allDays.some(d => d.includes(oldDmy)),
+  `«Όλα» loads every year — the chart starts on ${oldDmy}`);
+const wAll = await page.$eval("#fl-chart .tc-scroll svg", s => s.getBoundingClientRect().width);
+check(wAll > 1100 * 10, `«Όλα» keeps one column per day with horizontal scroll (${Math.round(wAll)} px)`);
+await page.click('#fl-chart [data-days="30"]'); await sleep(300);
+await db(() => { const D = window.__BIOGAS_DEMO_DB__; D.feeding = D.feeding.filter(f => f.id !== "old-1"); });
+}
+
 console.log("Edit & delete on every entry");
 const T0 = () => db(() => window.__BIOGAS_DEMO_DB__);
 const saveModal = async () => { await page.click(".modal .foot .btn.primary"); await sleep(500); };
@@ -735,6 +805,13 @@ await page.setViewportSize({ width: 390, height: 844 });
 { await page.evaluate(() => feedingDayModal(daysAgoDate(4))); await waitFor(async () => (await page.$(".modal .dm-unit")) !== null);
 const dmR = await page.evaluate(() => Math.max(...[...document.querySelectorAll(".modal .dm-unit button, .modal .dm-m")].map(e => e.getBoundingClientRect().right)));
 check(dmR <= 390, `phone: every control of the day window is on screen (rightmost ${Math.round(dmR)} px)`);
+await page.evaluate(() => { document.querySelector("#modal-root").innerHTML = ""; });
+const rightmost = () => page.evaluate(() => Math.max(...[...document.querySelectorAll(".modal button, .modal td, .modal dd")].map(e => e.getBoundingClientRect().right)));
+const labDay = await page.evaluate(() => window.__BIOGAS_DEMO_DB__.samples.filter(s => s.taken_at).map(s => s.taken_at).sort().pop());
+await page.evaluate(d => labDayModal(d), labDay); await waitFor(async () => (await page.$(".modal .dm-unit")) !== null);
+const lR = await rightmost(); check(lR <= 390, `phone: the lab day window fits (rightmost ${Math.round(lR)} px)`);
+await page.evaluate(() => { const D = window.__BIOGAS_DEMO_DB__, i = D.incidents[0]; if (i) incidentItem(i); }); await sleep(300);
+const iR = await rightmost(); check(iR <= 390, `phone: a record window from a timeline fits (rightmost ${Math.round(iR)} px)`);
 await page.evaluate(() => { document.querySelector("#modal-root").innerHTML = ""; }); }
 console.log("Edit / delete buttons reachable without scrolling");
 for (const W of [1280, 1024, 390]) {
